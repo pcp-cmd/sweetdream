@@ -1,0 +1,41 @@
+{
+  "name": "sweetdream-pi",
+  "version": "3.2.1",
+  "private": true,
+  "type": "module",
+  "description": "在 Pi 中做定题研究、数学探索与项目记忆",
+  "keywords": [
+    "pi-package"
+  ],
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "1.10.x"
+  },
+  "peerDependenciesMeta": {
+    "@earendil-works/pi-coding-agent": {
+      "optional": true
+    }
+  },
+  "pi": {
+    "extensions": [
+      "./sweetdream.ts"
+    ]
+  },
+  "files": [
+    "/*.ts",
+    "/install.mjs",
+    "/check.mjs",
+    "/tests/*.mjs",
+    "/examples/*.md",
+    "/README.md",
+    "/THIRD_PARTY_NOTICES.md",
+    "/CHANGELOG.md",
+    "/LICENSE-PENDING.md"
+  ],
+  "scripts": {
+    "test": "node --test check.mjs tests/evidence-unit.mjs tests/sampler.mjs tests/install.test.mjs tests/research-offline.test.mjs",
+    "inspect": "npm pack --dry-run --ignore-scripts --offline"
+  }
+}

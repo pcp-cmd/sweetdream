@@ -1,0 +1,24 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "author": {
+    "name": "SweetDream project"
+  },
+  "description": "自由探索数学问题，保存研究笔记、关联与断点，在下一次对话里继续。",
+  "name": "your-private-plugin-name",
+  "version": "1.0.1",
+  "extensions": {
+    "com.openai": {
+      "apps": "./.app.json",
+      "interface": {
+        "capabilities": [],
+        "category": "Other",
+        "defaultPrompt": null,
+        "developerName": "SweetDream project",
+        "displayName": "SweetDream",
+        "longDescription": "自由探索数学问题，保存研究笔记、关联与断点，在下一次对话里继续。",
+        "shortDescription": "自由探索数学问题，保存研究笔记、关联与断点，在下一次对话里继续。",
+        "websiteURL": "https://your-private-site.example.invalid"
+      }
+    }
+  }
+}

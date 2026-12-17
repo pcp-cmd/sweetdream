@@ -1,0 +1,21 @@
+{
+  "apps": "./.app.json",
+  "interface": {
+    "capabilities": [],
+    "category": "Other",
+    "defaultPrompt": null,
+    "developerName": "SweetDream project",
+    "displayName": "SweetDream",
+    "longDescription": "自由探索数学问题，保存研究笔记、关联与断点，在下一次对话里继续。",
+    "shortDescription": "自由探索数学问题，保存研究笔记、关联与断点，在下一次对话里继续。",
+    "websiteURL": "https://your-private-site.example.invalid"
+  },
+  "name": "your-private-plugin-name",
+  "version": "1.0.1",
+  "description": "自由探索数学问题，保存研究笔记、关联与断点，在下一次对话里继续。",
+  "author": {
+    "name": "SweetDream project"
+  },
+  "keywords": [],
+  "skills": "./skills"
+}

@@ -1,0 +1,7 @@
+{
+  "apps": {
+    "your-private-plugin-name": {
+      "id": "your-private-app-id"
+    }
+  }
+}

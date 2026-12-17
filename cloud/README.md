@@ -1,27 +1,27 @@
-# SweetDream · 云端记录服务 0.4.0 源码候选
+# SweetDream Cloud Record Service 0.4.0
 
-这是现用 Sites v1 的记录服务分发候选。它保存本人的课题、研究笔记、关联和断点；不另调模型，不调度研究。Pi 版本可独立工作，不要求安装本服务。此处没有线上数据库、账号标识或现有站点绑定。
+This source candidate is based on the Sites v1 record service. It stores an account's studies, notes, links, and checkpoints. It neither calls a model nor schedules research. The Pi extension can run without it. No live database, account identifier, or site binding is included.
 
-## 先离线验收
+## Test offline
 
-运行 `npm test`。需要 Node 24 的 SQLite 模块，无第三方运行依赖。测试使用内存数据库、合成内容和模拟 D1 调用。不接网络、私有站点、模型或真实资料。该测试不能替代真实 D1 和宿主的部署验收。
+Run `npm test` with Node.js 24 for its SQLite module. No third-party runtime dependencies are needed. The suite uses in-memory SQLite, synthetic records, and a mock D1 interface. It does not connect to a model, a private site, or a live database. Validate D1 and the host separately before deployment.
 
-## 自己部署前
+## Before deploying it yourself
 
-- 用新的私有 D1 项目。将两份 SQL 依次应用到测试库；**不要在生产库盲重放 0000**。已有 0.4.0 原始 D1 只需在备份和演练后应用 0001。新测试检查旧行不会被迁移覆盖。这里不自动执行部署。
-- 接入宿主时，从 `worker/index.mjs` 导入 `createWorker`。传入由你实现的 `authenticate(request, env)`，成功时返回人或账号对应的稳定不透明身份，失败返回 null。验证结束后再进入数据方法。将 D1 绑定为 `DB`。
-- **默认没有可信认证，所有数据工具拒绝访问。** 旧应用由专用 Sites 网关注入身份；开放互联网收到的客户自报头部不等同于可信身份。不要直接信任任意 HTTP 头。独立部署必须由运营者配置并验证真实身份和入口边界，不用默认代码启动可访问的私人存储。
-- 数据库是研究数据，不得随代码分发。笔记、题目、断点以及用于安全重放的响应凭据，都属于需控制访问的私有数据。回执数据库也包含保存的响应元数据，部分操作响应包含题目或断点。备份和删除策略由部署方决定。不要保留用户提供的密钥，也不要把正文或 run 标识写到请求日志。
+- Use a new private D1 project for testing. Apply the two SQL migrations in order. **Do not replay 0000 blindly in production.** For an existing 0.4.0 D1 database, back up and rehearse before applying only 0001. The offline migration test checks that existing rows remain intact. This repository does not deploy anything automatically.
+- Import `createWorker` from `worker/index.mjs`. Supply your implementation of `authenticate(request, env)`. Return a stable, opaque user or account identity after verification, or `null` otherwise. Bind D1 as `DB`.
+- **Without a trusted verifier, all data tools deny access.** The original host used a Sites gateway to supply identity. An arbitrary header from an Internet client is not evidence of identity. Configure and verify the real authentication and ingress boundary before accepting requests to private data.
+- Keep the database apart from the source distribution. Questions, note bodies, checkpoints, and replay receipts are private data. A receipt can contain response metadata, a question, or a checkpoint. The operator sets backup and retention policy. Do not retain user secrets or log note bodies or run identifiers.
 
-## 兼容性
+## Compatibility
 
-- 六个 dream_* 工具保留用途和旧字段。研究状态的 run 仍在接管后失效。跨题笔记保留原 refs 编号列表。需要回读地址的客户端，在工具 schema 支持时显式传 includeLinks:true，才额外得到可直接读取的 links 对象（study 与 note）；只返回同一持有人的资料。
-- 旧客户端不填新字段，继续使用整数 cursor。next 为整数或 null，保留原 OFFSET 语义；若期间有写入，OFFSET 不能保证跨页不重复或不漏项。新版客户端先核对工具 schema 同时支持 cursorVersion 和 pageToken，再在每次列表请求中显式传 cursorVersion:1。后续页把 next 原样传给 pageToken，而不是 cursor。稳定笔记页沿不可变序号继续；课题列表在期间被更新时，旧标记会明确要求刷新。两套分页字段不能混用。
-- 有重试能力的客户端给每个写操作生成唯一 operation（UUID 或稳定的等价操作编号）。超时只重发相同参数和编号；新操作用新编号，包含有意保存相同正文的情形。不填写 operation 的旧客户端保留旧的一次性语义。题目、笔记、断点和引用数组没有新增长度上限；实际仍受部署平台的请求与存储限制。仅课题属主的回执可用；旧 run 的重放不重新获得写权限。
-- 当前仍保留宿主既有的 discover 与旧 initialize 两条握手路径。离线分别验收；没有声明已经在其他 MCP 宿主联调。
+- The six `dream_*` tools keep their original purposes and fields. Taking over a study invalidates the prior `run`. Cross-study notes keep the original list of `refs`. If the schema supports it, request `includeLinks: true` to also receive readable `{study, note}` links. The service returns links only within the same owner.
+- Legacy clients keep an integer `cursor` and integer-or-null `next`. This preserves OFFSET behavior, which can repeat or miss records between pages if there are concurrent writes. New clients must first check for both `cursorVersion` and `pageToken`. Send `cursorVersion: 1` with every page and pass `next` unchanged as `pageToken` on later pages. Do not mix the two modes. Notes page along immutable sequence numbers. A change to the study list invalidates the older list token and requires starting on page one.
+- A client that retries a write should supply a unique `operation` ID (a UUID or an equivalent stable identifier). Retry only with the same ID and arguments. Give every intentional new operation a new ID, even when the content is identical. Leaving it out preserves the original single-write semantics. No new application-level length limits were added for questions, notes, checkpoints, or references; platform limits still apply. Only the owner can replay a receipt. Replaying an old run's receipt does not grant renewed write access.
+- Both the existing `server/discover` and legacy `initialize` handshakes are covered offline. Other live MCP hosts are not verified.
 
-## 来源与许可
+## Provenance and terms
 
-技术基线：Sites v1，服务标识 0.4.0。保留原基础迁移，补独立迁移与 Worker 入口。精简发行不再携带通用 Vinext 模板、未用 UI、示例应用、私有站标识和部署脚本。上游来源保留在 provenance 与 THIRD_PARTY_NOTICES。
+The technical base is Sites v1, service version 0.4.0. This candidate preserves the first migration and includes a separate migration and Worker entry point. It excludes the generic Vinext template, unused UI, sample apps, private binding identifiers, and deployment scripts. See [provenance](provenance/) and [third-party notices](THIRD_PARTY_NOTICES.md).
 
-源码可公开查看。原创许可证尚未指定；公开查看不据此获得额外使用、修改或再发布许可。第三方材料遵循所附条款。此次不发 npm 包，也不宣称完成生产环境验收。
+The source is publicly viewable. No first-party license has been selected; public visibility does not grant additional permissions to use, modify, or redistribute it. Third-party materials follow their included terms. This candidate is not published to npm and does not claim production acceptance.

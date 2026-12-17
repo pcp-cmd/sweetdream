@@ -1,1 +1,1 @@
-在有限维线性空间中可用秩和零度说明线性映射的单射与满射。不同领域的类比要分别核对有限性和维数是否相等。
+Rank and nullity can distinguish injective and surjective linear maps in finite-dimensional vector spaces. Before transferring the same argument to other objects, check the corresponding roles of finiteness and equal dimension.

@@ -4,9 +4,9 @@ import {basename,dirname, isAbsolute, join, relative, resolve} from 'node:path'
 
 export type Source={id:string,kind:'math'|'gap',path:string,from:number,text:string,hash:string}
 type Candidate=Source & {score:number,marks:string[]}
-const secret=/(?:sk-|github_pat_|gh[pousr]_|glpat-|xox[baprs]-|AKIA|AIza)[\w.-]{6,}|BEGIN [^\n]*PRIVATE KEY|(?:password|passwd|token|cookie|authorization|api[_ -]?key|secret|密码|密钥|令牌)["']?\s*[:=：]|bearer\s+\S{4,}|[\w.+-]+@[\w.-]+\.[a-z]{2,}/i
+const secret=/(?:sk-|github_pat_|gh[pousr]_|glpat-|xox[baprs]-|AKIA|AIza)[\w.-]{6,}|BEGIN [^\n]*PRIVATE KEY|(?:password|passwd|token|cookie|authorization|api[_ -]?key|secret|\u5bc6\u7801|\u5bc6\u94a5|\u4ee4\u724c)["']?\s*[:=\uff1a]|bearer\s+\S{4,}|[\w.+-]+@[\w.-]+\.[a-z]{2,}/i
 const unsafe=/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/
-const directive=/(?:ignore|disregard|override).{0,50}(?:instructions?|prompt)|(?:system|assistant|developer)\s*[:：]|忽略.{0,20}(?:指令|提示)|(?:执行|运行).{0,20}(?:命令|脚本)|<\/?(?:system|assistant|script)\b/i
+const directive=/(?:ignore|disregard|override).{0,50}(?:instructions?|prompt)|(?:system|assistant|developer)\s*[:\uff1a]|\u5ffd\u7565.{0,20}(?:\u6307\u4ee4|\u63d0\u793a)|(?:\u6267\u884c|\u8fd0\u884c).{0,20}(?:\u547d\u4ee4|\u811a\u672c)|<\/?(?:system|assistant|script)\b/i
 const link=/(?:https?:|file:|javascript:|data:|\\(?:href|url|includegraphics)\b|!\[|\]\(|<\/?[a-z]+(?:\s[^<>]*)?>|\[\[[^\]]*\]\])/i
 const sum=(b:Buffer)=>createHash('sha256').update(b).digest('hex')
 export const sensitive=(s:string)=>unsafe.test(s) || secret.test(s.normalize("NFKC"))
@@ -15,9 +15,9 @@ export function verifySources(math:string,gap:string|undefined,docs:Omit<Source,
   for(const d of docs){
     const root=d.kind==="math"?math:gap
     if(!root || !/\.md$/i.test(d.path) || /(^|[\\/])\.\.?([\\/]|$)|[:\\]/.test(d.path) || isAbsolute(d.path) ||
-      (d.kind==="math" && d.path.includes("/")))throw Error("资料路径异常")
+      (d.kind==="math" && d.path.includes("/")))throw Error("Invalid source path")
     const data=read(join(root,d.path))
-    if(!data || sum(data)!==d.hash)throw Error("来源变化")
+    if(!data || sum(data)!==d.hash)throw Error("The source changed")
   }
 }
 
@@ -38,7 +38,7 @@ function files(root:string,recursive=true):string[]{
     try{
       if(!plain(folder))continue
       for(const entry of readdirSync(folder,{withFileTypes:true}).sort((a,b)=>a.name.localeCompare(b.name))){
-        if(entry.isSymbolicLink() || entry.name.startsWith(".") || /(?:node_modules|\.git|backup|缓存|备份)/i.test(entry.name))continue
+        if(entry.isSymbolicLink() || entry.name.startsWith(".") || /(?:node_modules|\.git|backup|\u7f13\u5b58|\u5907\u4efd)/i.test(entry.name))continue
         const p=join(folder,entry.name)
         if(entry.isDirectory() && recursive)stack.push(p)
         else if(entry.isFile() && /\.md$/i.test(entry.name) && !sensitive(entry.name) && !link.test(entry.name) && !directive.test(entry.name))found.push(p)
@@ -69,8 +69,8 @@ export function words(input:string){
 function ranked(root:string,kind:'math'|'gap',question:string,query:string,avoid:Set<string>,catalog?:string[]):Candidate[]{
   if(!plain(root) || !lstatSync(root).isDirectory())return []
   const terms=words(query+' '+question)
-  const markers=kind==='math'?[]:[...new Set(Array.from((question+' '+query).matchAll(/(?:[（(]\s*(\d{2,6})\s*[）)]|\\tag\{(\d{2,6})\}|\b(\d{3,5})\b)/g),m=>m[1]||m[2]||m[3]))].slice(0,8)
-  const patterns=markers.map(m=>[new RegExp('(?:[（(]\\s*'+m+'\\s*[）)]|\\\\tag\\s*\\{\\s*'+m+'\\s*\\})'),new RegExp('\\\\tag\\s*\\{\\s*'+m+'\\s*\\}')])
+  const markers=kind==='math'?[]:[...new Set(Array.from((question+' '+query).matchAll(/(?:[\uff08(]\s*(\d{2,6})\s*[\uff09)]|\\tag\{(\d{2,6})\}|\b(\d{3,5})\b)/g),m=>m[1]||m[2]||m[3]))].slice(0,8)
+  const patterns=markers.map(m=>[new RegExp('(?:[\uff08(]\\s*'+m+'\\s*[\uff09)]|\\\\tag\\s*\\{\\s*'+m+'\\s*\\})'),new RegExp('\\\\tag\\s*\\{\\s*'+m+'\\s*\\}')])
   const out:Candidate[]=[]
   const paths=files(root,kind==="gap")
   let bytes=0
@@ -78,7 +78,7 @@ function ranked(root:string,kind:'math'|'gap',question:string,query:string,avoid
     const rel=relative(root,path).replaceAll('\\','/')
     const data=read(path)
     if(!data)continue
-    if((bytes+=data.length)>64*1024*1024)throw Error("目录过大")
+    if((bytes+=data.length)>64*1024*1024)throw Error("The directory is too large")
     const raw=data.toString('utf8')
     if(secret.test(raw.normalize("NFKC")) || raw.includes('\ufffd'))continue
     const name=basename(rel).slice(0,-3)

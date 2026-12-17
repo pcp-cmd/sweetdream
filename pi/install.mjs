@@ -36,10 +36,10 @@ function settingsCandidates(dir){
   const file=join(dir,"settings.json")
   if(!existsSync(file))return []
   const d=decode(file)
-  if(!d || typeof d!=="object" || Array.isArray(d))throw Error("设置文件不是对象。")
+  if(!d || typeof d!=="object" || Array.isArray(d))throw Error("The settings file is not an object.")
   return ["packages","extensions"].flatMap(key=>{
     const entries=d[key]??[]
-    if(!Array.isArray(entries))throw Error("设置文件中的 "+key+" 不是列表。")
+    if(!Array.isArray(entries))throw Error("The settings field "+key+" is not a list.")
     return entries.map(v=>typeof v==="string"?v:v?.source??v?.path).filter(v=>typeof v==="string")
   })
 }
@@ -69,27 +69,27 @@ export function installationPlan(source,{agentDir=process.env.PI_CODING_AGENT_DI
 }
 function main(){
   const argv=process.argv.slice(2)
-  if(argv.length>1||(argv.length&&!["--check","--install"].includes(argv[0])))throw Error("用法：node install.mjs [--check|--install]")
+  if(argv.length>1||(argv.length&&!["--check","--install"].includes(argv[0])))throw Error("Usage: node install.mjs [--check|--install]")
   const plan=installationPlan(here)
   if(plan.state==="registered"){
-    console.log("这个目录已注册。重启 Pi，输入 /dream progress。")
+    console.log("This directory is already registered. Restart Pi and run /dream progress.")
     return
   }
   if(plan.state==="conflict"){
-    console.error("发现其他 SweetDream 注册。只移除旧注册，不删除旧目录或断点。用 pi list 核对后运行 pi remove <旧注册来源>，再试。")
+    console.error("Another SweetDream registration exists. Remove only the old registration, not its directory or checkpoints. Check pi list, use pi remove <old-origin>, and try again.")
     for(const m of plan.matches)console.error("  "+m.source)
     process.exitCode=2
     return
   }
   if(argv[0]!=="--install"){
-    console.log("当前全局与本工作目录未发现 SweetDream 旧注册。请运行 pi install "+JSON.stringify(here))
+    console.log("No earlier SweetDream registration was found globally or in this project. Run pi install "+JSON.stringify(here))
     return
   }
   const launcher=join(homedir(),".pi","agent","bin","pi-launcher.js")
-  if(!existsSync(launcher))throw Error("未发现托管版 Pi。请使用 pi install <本目录的绝对路径>；无需另装本扩展依赖。")
+  if(!existsSync(launcher))throw Error("Managed Pi was not found. Use pi install <absolute-path-to-this-directory>. The extension needs no separate dependencies.")
   const p=spawnSync(process.execPath,[launcher,"install",here],{cwd:process.cwd(),stdio:"inherit",timeout:30_000,env:{...process.env,PI_OFFLINE:"1"},windowsHide:true})
-  if(p.error || p.status!==0)throw Error("Pi 注册未成功。请核对 pi list；旧目录未删除。")
+  if(p.error || p.status!==0)throw Error("Pi registration failed. Check pi list. The old directory was not deleted.")
 }
 if(process.argv[1] && pathToFileURL(resolve(process.argv[1])).href===import.meta.url){
-  try{main()}catch(e){console.error(e instanceof Error?e.message:"安装检查失败。");process.exitCode=1}
+  try{main()}catch(e){console.error(e instanceof Error?e.message:"The installation check failed.");process.exitCode=1}
 }

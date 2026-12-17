@@ -1,8 +1,8 @@
-# 3.2.1 基线的发布候选整理（未发布）
+# Source candidate based on 3.2.1
 
-- 仍以已装 3.2.1 为基线，未抬版本。
-- 资料库配置选择化，替换为合成示例，保留旧显式配置与工具参数别名。
-- 调整文档与实际持续计费/停止策略一致，核实状态与断点，不取消现行定题持续研究语义。
-- 修安装查重、测试入口、引文与续跑回归，公式去重保留数学符号。
-- 仅在定题尚未落盘时，取消可不等宿主确认窗口返回；迟到同意不能发请求或保存。已落盘任务仍保留写锁直到退出。
-- 不含历史测试输出、真实配置、课题笔记和数据库；不附未经权利人决定的原创许可证。
+- Remains on the installed 3.2.1 baseline; no version bump.
+- Source collections are opt-in, and the included examples are synthetic. Existing explicit settings and tool aliases are retained.
+- Documentation describes the real request, cost, and stop behavior. The focused-study continuation policy is unchanged.
+- The candidate checks duplicate registrations, exact citations, and checkpoint recovery. Formula deduplication preserves notation.
+- Canceling before the initial save does not wait for a pending host confirmation. A late acceptance cannot send a request or save state. After the first write, cancellation keeps the writer lock until the active task exits.
+- Historical test output, private configuration, study records, and databases are excluded. No first-party license is assigned without the rights holder's decision.

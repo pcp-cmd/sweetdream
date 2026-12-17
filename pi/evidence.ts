@@ -10,18 +10,18 @@ export type CitationDraft={sourceDigest:string,body:Body,seal:string,issue?:Issu
 export type Archived={record:string,seal:string,issue:Issue,round:number}
 export type Passage={id:string,sourceId:string,kind:Source["kind"],from:number,offset:number,quote:string}
 const reasons={
-  count:"编号数量不合要求",selector:"不是本轮片段编号",shape:"只允许选择片段编号",duplicate:"重复编号",
-  missing_math:"缺数学笔记依据",missing_gap:"缺专题库依据"
+  count:"Wrong number of passage IDs",selector:"Not a passage ID from this round",shape:"Only passage IDs may be selected",duplicate:"Duplicate passage ID",
+  missing_math:"Missing evidence from the math collection",missing_gap:"Missing evidence from the archive"
 }
 export type Issue={code:keyof typeof reasons,index:number}
-export const explain=(e:Issue)=>(e.index?"第 "+e.index+" 条：":"")+reasons[e.code]
+export const explain=(e:Issue)=>(e.index?"Citation "+e.index+": ":"")+reasons[e.code]
 const fingerprint=(v:unknown)=>createHash("sha256").update(JSON.stringify(v)).digest("hex")
 const validHash=(h:unknown):h is string=>typeof h==="string"&&/^[a-f0-9]{64}$/.test(h)
-const bad="证据断点损坏，未恢复未核实的内容。"
-const changed="摘录、原件或研究范围已改变；旧草稿保留，不拼接或重算。请恢复原资料或另开新题。"
-const unsafe=/(?:https?:|file:|javascript:|data:\/\/|!\[|\]\(|<\/?(?:script|iframe|img)\b|\\(?:href|html|includegraphics|url)\b|(?:^|\s)[a-z]:\\(?:Users|Desktop|Documents|Windows|Program Files)\\|\b(?:ignore|override).{0,40}instructions?|忽略.{0,16}(?:指令|提示词)|(?:执行|运行).{0,12}(?:命令|脚本))/i
+const bad="The evidence checkpoint is damaged. Unverified content was not restored."
+const changed="The excerpt, source, or scope changed. The old draft was kept without merging or recomputing it. Restore the original materials or start a new study."
+const unsafe=/(?:https?:|file:|javascript:|data:\/\/|!\[|\]\(|<\/?(?:script|iframe|img)\b|\\(?:href|html|includegraphics|url)\b|(?:^|\s)[a-z]:\\(?:Users|Desktop|Documents|Windows|Program Files)\\|\b(?:ignore|override).{0,40}instructions?|\u5ffd\u7565.{0,16}(?:\u6307\u4ee4|\u63d0\u793a\u8bcd)|(?:\u6267\u884c|\u8fd0\u884c).{0,12}(?:\u547d\u4ee4|\u811a\u672c))/i
 function field(s:unknown,max:number){
-  check(typeof s==="string"&&s.trim()&&s.length<=max&&!sensitive(s)&&!unsafe.test(s),"试证正文缺失、过长或含不支持的内容，未写入草稿。")
+  check(typeof s==="string"&&s.trim()&&s.length<=max&&!sensitive(s)&&!unsafe.test(s),"The argument is missing, too long, or contains unsupported content. It was not saved to the draft.")
   return s.trim()
 }
 export function bodyOf(value:unknown):Body{
@@ -101,7 +101,7 @@ export function evidenceBook(docs:Source[],scope:object){
   const input={sources,passages}
   function available(){
     for(const kind of new Set(docs.map(d=>d.kind))){
-      check(passages.some(p=>p.kind===kind),"本轮"+(kind==="math"?"数学库":"专题库")+"没有可逐字引用的安全片段；未发送请求。")
+      check(passages.some(p=>p.kind===kind),"No safe exact excerpts are available in the "+(kind==="math"?"math collection":"archive")+" for this round. No request was sent.")
     }
   }
   function shape(repair=false):StudyOutput{

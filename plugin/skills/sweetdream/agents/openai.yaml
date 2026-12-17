@@ -1,4 +1,4 @@
 interface:
   display_name: "SweetDream"
-  short_description: "自由探索数学问题，记录思路，并在下次对话中从断点继续"
-  default_prompt: "用 SweetDream 自由探索一下。"
+  short_description: "Explore questions, record what you found, and continue in a later conversation."
+  default_prompt: "Use SweetDream to explore freely."

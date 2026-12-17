@@ -3,7 +3,7 @@
   "author": {
     "name": "SweetDream project"
   },
-  "description": "自由探索数学问题，保存研究笔记、关联与断点，在下一次对话里继续。",
+  "description": "Explore questions freely, save notes and connections, and pick up where you left off.",
   "name": "your-private-plugin-name",
   "version": "1.0.1",
   "extensions": {
@@ -15,8 +15,8 @@
         "defaultPrompt": null,
         "developerName": "SweetDream project",
         "displayName": "SweetDream",
-        "longDescription": "自由探索数学问题，保存研究笔记、关联与断点，在下一次对话里继续。",
-        "shortDescription": "自由探索数学问题，保存研究笔记、关联与断点，在下一次对话里继续。",
+        "longDescription": "Explore questions freely, save notes and connections, and pick up where you left off.",
+        "shortDescription": "Explore questions freely, save notes and connections, and pick up where you left off.",
         "websiteURL": "https://your-private-site.example.invalid"
       }
     }

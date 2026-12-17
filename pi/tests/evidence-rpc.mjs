@@ -8,24 +8,24 @@ assert(extension&&cli)
 let allow=true,queue=[],calls=0,confirms=0
 const t=await rig({extension,cli,respond,ui(e){
   assert.equal(e.method,"confirm")
-  assert.match(e.message,/补引一次/)
+  assert.match(e.message,/Invalid citations get one repair attempt/)
   confirms++
   return allow
 }})
-const gapText="# 专题库合成公式\n同一对象不可替换。\\(K \\not\\subseteq I\\)，并检查 x ≠ y。\n"
-const mathText="# 核与像\n\\(f:\\mathbb{R}\\to\\mathbb{R}\\)；线性泛函在零点的取值为零。\n"
-const gapPath=join(t.gap,"archive-fixture.md"),mathPath=join(t.vault,"线性泛函.md")
+const gapText="# Synthetic archive formula\nKeep the same object. \\(K \\not\\subseteq I\\), and check x ≠ y.\n"
+const mathText="# Kernel and image\n\\(f:\\mathbb{R}\\to\\mathbb{R}\\); a linear functional vanishes at zero.\n"
+const gapPath=join(t.gap,"archive-fixture.md"),mathPath=join(t.vault,"linear-functional.md")
 const SHA=text=>createHash("sha256").update(text).digest("hex")
-const plan={target:"验证同一对象的核与像，不添加新假设。",query:"核与像 线性泛函"}
-const draft={route:"只考察原对象上的线性泛函。",argument:"固定 x ≠ y，取值不同仍有待逐项计算。",obstacle:"缺少一般情形的统一性。"}
-const advance={test:"复算边界，单点取值不足以推出一般结论。",verdict:"advance",delta:"零向量的必要条件。",next:"核与像 线性泛函"}
+const plan={target:"Verify the kernel and image of the same object without new assumptions.",query:"kernel image linear functional"}
+const draft={route:"Consider only the linear functional on the original object.",argument:"Fix x ≠ y; whether the function values differ still needs computation.",obstacle:"The general case remains unresolved."}
+const advance={test:"Recalculate the boundary. A value at one point does not establish the general claim.",verdict:"advance",delta:"A necessary condition at the zero vector.",next:"kernel image linear functional"}
 const candidate={...advance,verdict:"candidate"}
-const blocked={...advance,verdict:"blocked",delta:"无"}
+const blocked={...advance,verdict:"blocked",delta:"None"}
 const quota={mockHttp:429,code:"insufficient_quota"}
 const retry={mockHttp:503,code:"server_is_overloaded"}
 const badId="TESTNONID-MUST-NOT-PERSIST"
 const bad={...draft,citations:[{id:badId}]}
-const fresh="/dream 【联查】 核对核与像。"
+const fresh="/dream [archive] Check the kernel and image."
 function latest(){
  const root=join(t.agent,"sweetdream-study")
  const dir=join(root,readdirSync(root)[0])
@@ -93,21 +93,21 @@ try{
      ["repair",x=>{assert.equal(x.issue,"selector");assert.deepEqual(x.citationDraft,draft);return fix(x)}],
      ["audit",x=>{assert.equal(x.attempt.argument,draft.argument);return candidate}],
      ["attempt",(x,sys)=>{
-       assert.match(sys,/已有候选/)
+       assert.match(sys,/There is a candidate, not an accepted proof/)
        assert(!firstIds.some(id=>JSON.stringify(x).includes(id)))
        assert.equal(x.previous.argument,draft.argument)
        assert.equal(x.lastAudit,candidate.test)
        return quota
      }]
    ])
-   assert.match(text,/余额或硬额度/)
+   assert.match(text,/balance or hard quota/)
    const {s}=latest()
    assert.equal(s.rounds.length,1);assert.equal(s.routeIndex,1);assert.equal(s.calls,5)
    const r=s.rounds[0],gc=r.attempt.citations.find(c=>c.id.startsWith("gap-"))
    assert(gc.quote.includes("\\not\\subseteq")&&gc.quote.includes("≠"))
    assert.equal(r.refs.find(ref=>ref.id===gc.id).hash,SHA(gapText))
    assert.equal(gc.from,1)
-   console.log("通过：拒绝零发送；原文精确取证、一次补引、保留正文、候选转复核、硬额度停止。")
+   console.log("Passed: denial sends nothing; exact evidence, one citation repair, unchanged argument, candidate review, and stop on hard quota.")
    await run(rpc,"/dream resume",[
      ["attempt",x=>({...draft,citations:all(x).filter(c=>x.passages.find(p=>p.id===c.id).kind==="math")})],
      ["repair",x=>{assert.equal(x.issue,"missing_gap");return quota}]
@@ -116,32 +116,32 @@ try{
  })
  await t.session(t.project,async rpc=>{
    const r=await run(rpc,"/dream resume",[["repair",fix],["audit",quota]])
-   assert.match(r,/余额/)
+   assert.match(r,/balance or hard quota/)
    assert(latest().s.pending&&!latest().s.citationPending)
    await run(rpc,"/dream resume",[["audit",advance],["attempt",quota]])
    assert.equal(latest().s.rounds.length,2)
-   console.log("通过：新进程第一步仅补引；反查中断后第一步只反查，不重算试证。")
+   console.log("Passed: a new process starts at citation repair; a review interrupted and resumed does not rerun the derivation.")
    await run(rpc,fresh,[["plan",plan],["attempt",valid],["audit",quota]])
    const {file,s}=latest()
    // Replay the exact schema before evidence-v1: old pending, no new fields.
    delete s.pending.seal
    s.pending.attempt.citations=s.pending.attempt.citations.map(({id,quote})=>({id,quote}))
    writeFileSync(file,JSON.stringify(s))
-   writeFileSync(mathPath,mathText+"改变原文。\n")
+   writeFileSync(mathPath,mathText+"Change the original source.\n")
    const changed=await run(rpc,"/dream resume",[])
-   assert.match(changed,/原件或研究范围已改变/)
+   assert.match(changed,/source or research scope changed/)
    assert(latest().s.pending)
    writeFileSync(mathPath,mathText)
    await run(rpc,"/dream resume",[["audit",advance],["attempt",quota]])
    assert.equal(latest().s.rounds.length,1)
-   console.log("通过：旧 pending 原文变动拒绝零请求，恢复原文后直接反查。")
+   console.log("Passed: if the source of a pending draft changes, resume sends nothing; restoring the source resumes review.")
    const old=latest()
    const legacy={question:old.s.question,math:old.s.math,gap:old.s.gap,engine:old.s.engine,model:old.s.model,
-     calls:9,status:"引文与本轮摘录不符。",plan:old.s.plan,rounds:Array.from({length:19},(_,i)=>{
+     calls:9,status:"The citation does not match this round's excerpts.",plan:old.s.plan,rounds:Array.from({length:19},(_,i)=>{
        const r=structuredClone(old.s.rounds[0])
-       r.attempt.argument="第 "+(i+1)+" 个已核查的合成数学命题"
+       r.attempt.argument="Reviewed synthetic claim "+(i+1)
        r.attempt.citations=r.attempt.citations.map(({id,quote})=>({id,quote}))
-       r.audit.delta="合成步骤 "+(i+1)
+       r.audit.delta="Synthetic step "+(i+1)
        return r
      })}
    writeFileSync(old.file,JSON.stringify(legacy))
@@ -149,20 +149,20 @@ try{
      ["attempt",x=>{
         assert.equal(x.previous.argument,legacy.rounds.at(-1).attempt.argument)
         assert.equal(x.history.length,5)
-        return {...valid(x),argument:"只讨论 x² 和 $a$。"}
-     }],["audit",{...advance,delta:"得到 x² 的陈述"}],
-     ["attempt",x=>({...valid(x),argument:"只讨论 x2 和 $a$。"})],["audit",{...advance,delta:"得到 x2 的陈述"}],
-     ["attempt",x=>({...valid(x),argument:"只讨论 x2 和 a。"})],["audit",{...advance,delta:"删去 $ 的另一陈述"}],
+        return {...valid(x),argument:"Consider only x² and $a$."}
+     }],["audit",{...advance,delta:"Result about x²"}],
+     ["attempt",x=>({...valid(x),argument:"Consider only x2 and $a$."})],["audit",{...advance,delta:"Result about x2"}],
+     ["attempt",x=>({...valid(x),argument:"Consider only x2 and a."})],["audit",{...advance,delta:"Different result with the dollar delimiters removed"}],
      ["attempt",quota]
    ])
    const recovered=latest().s
    assert.equal(recovered.rounds.length,22)
    assert.deepEqual(recovered.rounds.slice(0,19),legacy.rounds)
    assert(recovered.rounds.slice(19).every(r=>r.progress))
-   console.log("通过：旧结构 19 轮原样恢复，首请求直达第 20 轮；x²/x2、$a$/a 不误判重复。")
+   console.log("Passed: all 19 rounds of the old checkpoint are preserved; the first request is for round 20; x²/x2 and $a$/a remain distinct.")
    await run(rpc,fresh,[
      ["plan",plan],["attempt",bad],["repair",{citations:[{id:badId}]}],
-     ["attempt",(x,sys)=>{assert.match(sys,/换独立角度/);assert(!x.previous);return valid(x)}],
+     ["attempt",(x,sys)=>{assert.match(sys,/Try a different approach/);assert(!x.previous);return valid(x)}],
      ["audit",blocked],["attempt",valid],["audit",blocked],["attempt",quota]
    ])
    const a=latest()
@@ -172,18 +172,18 @@ try{
    assert(!side.includes(badId))
    assert.deepEqual(JSON.parse(side).body,draft)
    assert.equal(JSON.parse(side).verified,false)
-   console.log("通过：补引失败只写未核旁账，换路线；两轮无进展再换路，未算额外已审轮。")
+   console.log("Passed: unsuccessful citation repair archives the unverified draft and changes the approach; two rounds without progress change it again without counting a draft as reviewed.")
    const unsafe=await run(rpc,fresh,[["plan",plan],["attempt",{...draft,argument:"token: "+badId,citations:[]}]])
-   assert.match(unsafe,/未写入草稿/)
+   assert.match(unsafe,/not saved to the draft/)
    assert(!latest().s.citationPending)
    await run(rpc,fresh,[["plan",plan],["attempt",valid],["audit",retry],["audit",candidate],["attempt",quota]])
    assert.equal(latest().s.calls,5)
    const guarded=await run(rpc,fresh,[["plan",plan],["attempt",bad],["repair",()=>{
-     setTimeout(()=>writeFileSync(gapPath,gapText+"来源变化。\n"),100);return retry
+     setTimeout(()=>writeFileSync(gapPath,gapText+"The source changed.\n"),100);return retry
    }]])
-   assert.match(guarded,/原文件已变化/)
+   assert.match(guarded,/Current materials or a source/)
    assert.equal(latest().s.calls,3);assert(latest().s.citationPending)
    writeFileSync(gapPath,gapText)
-   console.log("通过：敏感正文不入盘，503 重发逐次计数，退避期间原文变化不重发。")
+   console.log("Passed: no sensitive draft was written; HTTP 503 retries counted individually; changed sources prevented retry during backoff.")
  })
 }finally{t.close()}

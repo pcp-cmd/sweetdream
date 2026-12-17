@@ -1,3 +1,3 @@
-# 原创许可待确认
+# First-party license not yet selected
 
-源码可公开查看。原创许可证尚未指定；公开查看不据此获得额外使用、修改或再发布许可。第三方材料遵循所附条款。此次不发 npm 包，也不宣称完成生产环境验收。
+The source is publicly viewable. No first-party license has been selected; public visibility does not grant additional permissions to use, modify, or redistribute it. Third-party materials follow their included terms. This candidate is not published to npm and does not claim production acceptance.

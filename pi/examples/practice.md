@@ -1,5 +1,5 @@
-# 留出题
+# Held-out problem
 
 > [!question]
-> 设有限集合 A、B 的元素数相同，映射 f 从 A 到 B 是单射；怎样判断 f 是否满射？
-> 再考虑无限可数集合上的同类命题，说明哪一步发生变化。
+> Suppose finite sets A and B have the same number of elements and f is an injection from A to B. Why must f be surjective?
+> What changes in the argument if A and B are both countably infinite?

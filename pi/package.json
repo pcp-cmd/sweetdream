@@ -3,7 +3,7 @@
   "version": "3.2.1",
   "private": true,
   "type": "module",
-  "description": "在 Pi 中做定题研究、数学探索与项目记忆",
+  "description": "Focused studies, mathematical exploration, and project review in Pi.",
   "keywords": [
     "pi-package"
   ],

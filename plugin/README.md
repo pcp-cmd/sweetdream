@@ -1,11 +1,11 @@
-# SweetDream · ChatGPT 插件 1.0.1 源码模板候选
+# SweetDream ChatGPT Plugin Template 1.0.1
 
-源自当前私有插件的 5 个文件。保留自由探索、指定题目、只读回看、暂停和恢复的语义。补齐显式协商的稳定分页、跨题引用和重试说明；连接原服务时保持整数分页。不装进现有插件、不绑定既有私人项目，也不自动运行。
+This candidate is derived from the existing personal plugin. It retains free exploration, named studies, read-only review, pause, and resume. It describes how to negotiate stable pagination, follow cross-study references, and retry writes. Integer pagination remains available against the original service. The template has no live app binding and does not start work by itself.
 
-- **离线检查**：Node 22.19+ 中运行 `npm test`。仅用虚构 App 标识生成临时包，不联网。
-- **配置模板**：在你已经获准管理另一个私有 App 时，设置 `SWEETDREAM_PLUGIN_NAME`、`SWEETDREAM_APP_ID`、`SWEETDREAM_PRIVATE_SITE`（HTTPS）。执行 `node configure-plugin.mjs <尚不存在的本地输出目录>`。先验证自己的 App、身份层和 D1，再考虑发布。模板没有真实 App 标识、账号网址、凭据或记录数据。
-- 配置器只写本地新目录，不创建 App、安装插件或联系平台。真实宿主还需要独立验收。原版本号不变。
+- **Offline check:** Run `npm test` on Node.js 22.19 or later. It uses a fictional app identifier and a temporary directory and makes no network requests.
+- **Configure locally:** Use only an app you are authorized to administer. Set `SWEETDREAM_PLUGIN_NAME`, `SWEETDREAM_APP_ID`, and `SWEETDREAM_PRIVATE_SITE` (HTTPS), then run `node configure-plugin.mjs <new-local-output-directory>`. Verify your app, identity layer, and D1 before any live deployment. This template contains no live app IDs, personal site URLs, credentials, or records.
+- The configurator writes only to a new local directory. It does not create an app, install a plugin, or contact a platform. The actual host requires a separate integration check. The original version number is unchanged.
 
-源码可公开查看。原创许可证尚未指定；公开查看不据此获得额外使用、修改或再发布许可。第三方材料遵循所附条款。此次不发 npm 包，也不宣称完成生产环境验收。
+The source is publicly viewable. No first-party license has been selected; public visibility does not grant additional permissions to use, modify, or redistribute it. Third-party materials follow their included terms. This candidate is not published to npm and does not claim production acceptance.
 
-Pi 扩展和服务端另行分发。本插件不直接读取本机文件。
+The Pi extension and record service are separate. This plugin cannot read local files directly.

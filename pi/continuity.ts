@@ -1,9 +1,9 @@
 const routes = [
-  "沿用最小未证箭头，只推进一个能复算的步骤。",
-  "换独立角度：找最小反控，逐项检查原题全部假设，不把局部模型叫反例。",
-  "换独立角度：尝试从原定义推出一个更弱但足够的中间命题，标明尚缺的蕴含。",
-  "换独立角度：用对偶或比较长正合列复算已有局部推导，保留原对象和量词。",
-  "换独立角度：检查同一个原对象跨区间的绑定，不能把各区间分别成立当成统一结论。"
+  "Keep the smallest unproved implication and advance only one step that can be checked again.",
+  "Try a different approach. Seek the smallest disconfirming control, check every original assumption, and do not call a local model a counterexample to the full claim.",
+  "Try deriving a weaker but sufficient intermediate proposition from the original definitions. Identify the implication still missing.",
+  "Recheck the local derivation using duality or a comparison of long exact sequences. Keep the original objects and quantifiers.",
+  "Check how the same original object is held fixed across ranges. Separate conclusions for each range do not imply a uniform conclusion."
 ] as const
 export const studyPolicy = Object.freeze({idleTurns:2, transientRetries:5, narrowRetries:1, maxReplyChars:30_000})
 type Route = {routeIndex:number;idle:number}
@@ -16,7 +16,7 @@ export function nextRoute(previous:Route,result:{progress:boolean;verdict:string
   return idle>=studyPolicy.idleTurns ? {routeIndex:(routeIndex+1)%routes.length,idle:0} : {routeIndex,idle}
 }
 export function routeInstruction(routeIndex:number,lastVerdict?:string):string {
-  if(lastVerdict==="candidate") return "已有候选，不认定已证明。独立重建承重步骤，主动找反例，回核所有原假设和原件；不要只重述候选。"
+  if(lastVerdict==="candidate") return "There is a candidate, not an accepted proof. Rebuild the critical step independently, seek counterexamples, and recheck all original assumptions and sources. Do not merely restate the candidate."
   return routes[natural(routeIndex)%routes.length]
 }
 const hardCodes=/\b(insufficient_quota|credit_balance_exhausted|organization_usage_limit_exceeded|organization_spend_limit_exceeded|project_spend_limit_exceeded|api_key_spend_limit_exceeded|billing_hard_limit_reached)\b/i

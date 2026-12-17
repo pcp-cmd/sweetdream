@@ -10,7 +10,7 @@ import { createInterface } from "node:readline"
 export const filename = "raw-input-4501.txt"
 export const secret = "raw-output-9206"
 export const task = "raw-task-3017"
-export const privateMarkers = [task, filename, secret, "raw-invalid-6208", "禁止保存的笔记"]
+export const privateMarkers = [task, filename, secret, "raw-invalid-6208", "private fixture note not to be saved"]
 export const read = { name: "read", path: filename }
 
 export function messageText({ content }) {
@@ -44,10 +44,10 @@ function stream(res, model, id, answer) {
 export async function rig({extension,cli,tools,background,respond,ui:respondUI}) {
   const root = mkdtempSync(join(tmpdir(), "pi-sweetdream-"))
   const agent = join(root, "agent")
-  const project = join(root, "演练 项目")
+  const project = join(root, "Training Workspace")
   const other = join(root, "other")
-  const vault = join(root, "隔离 数学库")
-  const gap = join(root, "隔离 专题库")
+  const vault = join(root, "Isolated Math Collection")
+  const gap = join(root, "Isolated Archive")
   const requests = []
   let problem, replies
   const server = createServer(async (req,res) => {
@@ -117,7 +117,7 @@ export async function rig({extension,cli,tools,background,respond,ui:respondUI})
           assert.notEqual(e.type,"extension_error",line.value)
           assert(!e.aborted && e.message?.stopReason!=="error",line.value)
           if(e.type==="extension_ui_request" && ["confirm","select","input","editor"].includes(e.method)) {
-            if(!respondUI) throw new Error("授权后仍要求人工输入 "+line.value)
+            if(!respondUI) throw new Error("Unexpected manual input after approval: "+line.value)
             const value=await respondUI(e)
             child.stdin.write(JSON.stringify({type:"extension_ui_response",id:e.id,...(e.method==="confirm"?{confirmed:value===true}:{value})})+"\n")
           }
@@ -138,7 +138,7 @@ export async function rig({extension,cli,tools,background,respond,ui:respondUI})
     }
     async function dream(command,...answers) {
       const result=await rpc("prompt","/dream "+command,...answers)
-      assert(result.ui,"缺少 Pi 通知 "+command)
+      assert(result.ui,"Missing Pi notification for "+command)
       console.log("/dream "+command,"\n"+result.ui)
       return result
     }

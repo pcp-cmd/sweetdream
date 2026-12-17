@@ -1,48 +1,50 @@
-# SweetDream · Pi 3.2.1 源码候选
+# SweetDream for Pi 3.2.1
 
-SweetDream 帮你在 Pi 里围绕一道数学题读原文、试一个能核对的步骤、保留断点。它不会运行笔记内的命令。引文定位和模型复核不是数学证明。
+SweetDream can review a software project, pursue a mathematical question, or try transferring a method between notes in Pi. It reads the material you authorize, keeps checkpoints, and does not execute commands found in notes. Exact citation checks and a model's review are not mathematical proof.
 
-本候选来自已安装的 3.2.1，不是一次升级发布。云端存储与 ChatGPT 插件另有候选，不运行这套 Pi 模型循环。
+This source candidate uses the existing 3.2.1 baseline; it is not an upgrade release. The separate cloud record service and ChatGPT plugin do not run the Pi model loop.
 
-源码可公开查看。原创许可证尚未指定；公开查看不据此获得额外使用、修改或再发布许可。第三方材料遵循所附条款。此次不发 npm 包，也不宣称完成生产环境验收。
+The source is publicly viewable. No first-party license has been selected; public visibility does not grant additional permissions to use, modify, or redistribute it. Third-party materials follow their included terms. This candidate is not published to npm and does not claim production acceptance.
 
-## 安装
+## Install
 
-1. 准备已安装的 Pi 宿主。候选以 `@earendil-works/pi-coding-agent 1.10.x` 的接口为目标，Node 22.19+。只运行本包离线测试不需要安装 Pi 或模型。
-2. 解压到长期保留的目录。执行 `node install.mjs --check`。如已有其他 SweetDream 注册，先用 `pi list` 核对它的来源，再用 `pi remove <旧来源>` 只取消注册，保留旧目录和存档。不要同时在项目和全局注册。
-3. 运行 `pi install <此目录的绝对路径>`，然后重启 Pi。使用托管版时也可用 `node install.mjs --install`。扩展不用另装运行依赖。不熟悉的新宿主先在独立设置目录中试用。
-4. 在启动 Pi 前，把环境变量 `SWEETDREAM_MATH_DIR` 指向你选择的绝对路径。默认没有资料库。可先指向当前包的 `examples`。该目录只含虚构教学示例。
+1. Install a compatible Pi host. This candidate targets the `@earendil-works/pi-coding-agent` 1.10.x interface on Node.js 22.19 or later. The offline suite uses Node.js 24 and does not need a Pi installation or a model.
+2. Keep the source in a stable directory. Run `node install.mjs --check`. If another registration exists, run `pi list` to check its origin. Use `pi remove <old-origin>` to remove the registration only. Keep the prior files and saved state. Do not register the same extension at both project and global scope.
+3. Run `pi install <absolute-path-to-this-directory>` and restart Pi. Managed Pi installations can also use `node install.mjs --install`. There are no separate extension runtime dependencies. Use an isolated settings directory to try an unfamiliar host.
+4. Before starting Pi, set `SWEETDREAM_MATH_DIR` to an absolute path if you want to use a math collection. No collection is selected by default. You can point it at the synthetic [examples](examples/) first.
 
-## 五分钟试用
+## Try it
 
-**完全离线**：直接执行 `npm test`。模拟 Pi 和模型回答，展示拒绝零发送、片段编号回填、断点恢复、取消和原件修改后拒绝续跑。不需要网络、API 密钥或额度。
+**Offline:** Run `npm test`. The suite simulates Pi and model replies. It checks that declining access sends nothing, citations are resolved without replacing the draft, a checkpoint resumes at the right step, and changing a source precludes silently resuming. It needs no network, API key, or model credits.
 
-**交互体验**：已配置好模型时，在 Pi 输入 `/dream 有限集合上的映射何时可借助相同基数证明是双射？`。首先查看读料范围和计费提示；明确同意才开始。留意 `/dream progress` 的状态，然后用 `/dream cancel` 停止。两次运行不保证给同一答案。
+**Interactive:** With a model configured, try `/dream Where does a proof that an injection between finite sets of equal size is surjective use finiteness?` Review the source scope and possible costs before confirming. Use `/dream progress` to check the record and `/dream cancel` to stop. Repeated live runs need not produce the same answer.
 
-| 命令 | 作用 |
-|---|---|
-| `/dream` 或 `/dream ask <问题>` | 在编辑器或命令行启动定题 |
-| `/dream progress` | 看当前目录的状态与断点位置，不另调模型 |
-| `/dream resume [记录编号]` | 继续最近或明确选定的记录，核对资料、模型和端点后再次确认 |
-| `/dream cancel` | 取消预约和当前 SweetDream 任务，停止后续请求；已发送请求不能撤回。若尚在等定题确认，迟到的同意无效，可改问新题 |
-| `/dream explore` / `/dream preview` | 抽取方法与留出题；探索每轮至多两次模型请求，预览仅本地读取 |
-| `/dream allow` / `/dream deny` | 授权或撤销自由探索权限；deny 亦撤销聊天查证授权并取消数学任务 |
-| `/dream tools off` | 关闭本会话聊天查证。它不是当前定题研究的停止按钮 |
-| `/dream on` / `/dream off` | 开关本目录项目观察/复盘；不影响定题。项目复盘及其自动模式另行开启 |
-| `/dream run` / `/dream next` | 复盘证据或预约下一次，可能使用当前模型 |
+| Command | Purpose |
+| --- | --- |
+| `/dream` or `/dream ask <question>` | Start a focused study in the editor or from the command line. |
+| `/dream progress` | Check this project's status and checkpoint without a model request. |
+| `/dream resume [record-id]` | Resume the latest or a selected record. Confirm again after source, model, and endpoint checks. |
+| `/dream cancel` | Cancel any scheduled review and stop further requests for this task. A sent request cannot be withdrawn. If canceled while the initial confirmation is open, a late acceptance is ignored and a new question can start. |
+| `/dream explore` / `/dream preview` | Sample a method, a related note, and a held-out question. An exploration issues at most two model requests; preview reads locally only. |
+| `/dream allow` / `/dream deny` | Grant or revoke exploration access. Denying also revokes chat lookup access and cancels active math work. |
+| `/dream tools off` | Turn off lookup for this conversation. It does not stop an active focused study. |
+| `/dream on` / `/dream off` | Turn project observation and review on or off without changing focused study. Automatic project review is a separate opt-in. |
+| `/dream run` / `/dream next` | Review project evidence now or schedule one review. May use the current model. |
 
-## 定题读料、费用和断点
+## Sources, requests, and checkpoints
 
-- 定题确认会列出模型、思考档位和目录。题目、所选摘录、最多 80 个方法标题和必要的前轮内容会交给当前 Pi 模型。页内过滤无法保证去除所有机密。模型可能在云端，可能按量收费。
-- **定题没有固定轮数、请求总数、单次超时或总时长**。输出词元受模型和宿主接口限制。30,000 字符是回包校验，不是费用上限。余额、认证、来源变化、无法识别的接口错误或手动取消会暂停。
-- 先定位卡点，随后试证和反查分开。连续两轮无进展会换路线；发现候选会换上下文复核，不是自动停止。仅在明确短时限流或过载时最多重试 5 次；截断时对该步骤缩窄重试一次。重试可能计费。
-- 试证只选片段编号，扩展从冻结摘录回填逐字引用。选择失败只补引文一次，不重写原正文；仍失败另存未核旁账。反查未完时，续跑先反查，不重复请求试证。
-- 题目、原文引用和报告在 Pi 数据目录按工作目录分开明文储存。定题检查当前资料和最近五轮已引文件，遇到正在恢复的草稿还会重验选段指纹。新记录先落盘再可见。发现损坏记录时，不自动切换到别的题目；可明确用编号恢复。迁移改变材料全集的候选版不会自动重跑旧草稿。请保留原配置和历史。
-- 可选专题联查：把 `SWEETDREAM_ARCHIVE_DIR` 指向你选择的绝对路径。在问题里加 `【联查】`，或自行设定 `SWEETDREAM_ARCHIVE_KEYWORDS`（逗号或换行分隔）。数学库只读顶层 Markdown，专题库递归筛选。请只指定准备发给当前模型的资料。为兼容旧配置，接受 `SWEETDREAM_GAP_DIR` 路径别名以及旧工具参数名 `gap`；没有内置专项目录、关键词或优先顺序。
-- 支持按已有记录的同一目录与模型续跑；原快捷环境没有被候选改写。保留 Pi 数据目录、原笔记与原安装，以便需要时取消候选注册、恢复原注册。不要直接跨模型或跨目录搬动状态。
+- Before a focused study, Pi shows the model, thinking level, and collection scope. SweetDream sends the question, selected excerpts, up to 80 method titles, and necessary prior context to the configured Pi model. Document filters cannot guarantee the removal of all sensitive material. A remote model may incur charges.
+- Focused studies have **no fixed round limit, total request cap, per-request timeout, or overall time limit**. Output tokens remain subject to the model and its host. The response safety check of 30,000 characters is not a spending cap. Quota exhaustion, authentication failure, source changes, unclassified provider errors, or cancellation can pause a study.
+- A study locates the obstacle, then separates the attempt from review. Two rounds without progress lead to a different route. A candidate triggers another review, not automatic acceptance or stopping. Only explicit short-term throttling or overload triggers at most five retries. On truncation, the same step gets one narrower attempt. Retries may incur charges.
+- The attempt selects passage IDs. SweetDream fills exact quotations from the frozen excerpts. If selection fails, it repairs citations once without rewriting the argument. A draft that still fails the citation check is saved as unverified. If review has not finished, resume continues review instead of regenerating the attempt.
+- Questions, citations, and reports are stored in plain text under Pi's data directory, separated by working directory. Focused study rechecks current materials and sources cited in the last five rounds. It also verifies passage fingerprints when restoring a draft. A new record becomes visible only after it is saved. A broken record will not silently open a different study; use the intended record ID. Existing report names are supported; new focused-study reports use `Research.md`, and new exploration reports use `Method.md`. A migration that changes the set of source files does not automatically rerun an old draft.
+- Optional archive lookup: set `SWEETDREAM_ARCHIVE_DIR` to an absolute path. Add `[archive]` to the question or configure `SWEETDREAM_ARCHIVE_KEYWORDS` as comma- or newline-separated trigger terms. The math collection reads top-level Markdown only; the archive scans subdirectories with filters. Only select material you intend to send to the current model. The preexisting archive marker still works. Older configured path and tool aliases (`SWEETDREAM_GAP_DIR` and `gap`) remain accepted. There is no built-in topic folder, keyword list, or personal ranking.
+- Resume with the original working directory, model, and configured source scope. Keep Pi's data directory, original notes, and installation so you can switch back by changing registrations. Do not move persisted state directly across models or working directories.
 
-## 代码路线
+The exploration mode uses distinct signs of overlap with both the held-out question and the method to prioritize a later retest. A repeated keyword or an identical pair alone is not enough. This is a conservative selection check, not a test of mathematical correctness.
 
-定题：`sweetdream.ts → research.ts → sources.ts / evidence.ts → model.ts`。自由探索：`explore.ts → sampler.ts`。聊天查证：`native.ts`，首次按范围确认，不自己发模型请求。项目观察与复盘用独立的本地 SQLite，不把状态文件当源码打包。
+## Source layout
 
-`npm test` 运行离线合成测试。若要另做真实宿主回归，把 Pi 1.10.0 CLI 的入口作为第二个参数传给 `node tests/evidence-rpc.mjs ./sweetdream.ts <Pi CLI.js>`。该单测启动隔离的 Pi 配置和本机回包替身；不使用真实提供者。其他回归脚本见 tests 目录。`npm run inspect` 只检查打包清单，不发布。
+Focused study: `sweetdream.ts` calls `research.ts`, `sources.ts`, `evidence.ts`, and `model.ts`. Exploration: `explore.ts` and `sampler.ts`. Chat lookup: `native.ts`; first use needs scope approval and does not generate its own model request. Project observation and review use a separate local SQLite database, which is not shipped as source.
+
+Run `npm test` for the offline suite. For an additional host test with a local Pi 1.10.0 CLI and mock provider, run `node tests/evidence-rpc.mjs ./sweetdream.ts <Pi-CLI.js>`. That harness uses separate Pi settings and a loopback fixture, not a live provider. Other host harnesses are under `tests/`. `npm run inspect` checks the package manifest without publishing it.

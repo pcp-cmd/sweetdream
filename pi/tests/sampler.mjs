@@ -17,47 +17,47 @@ function verify(folder,round){
     assert(p.text.length<= (p===round.q?1000:1600))
     if(p===round.q) assert.match(lines[p.from-2],/^>\s*\[!question\]/i)
   }
-  assert.doesNotMatch(round.q.text,/\[\[|!question|答案|提示|思路/)
+  assert.doesNotMatch(round.q.text,/\[\[|!question|answer|hint|solution/)
 }
 try{
   const put=(file,text)=>writeFileSync(join(dir,file+".md"),text)
-  const method="---\ntags:\n - math\n - tool_idea\n---\n方法：对正整数的双重求和，交换次序。"
-  const question="> [!question] 问题：不暴露标题\n> 证明正整数上的双重求和恒等式。\n> 假设所有项非负。\n\n解析只供老师看"
-  put("方法卡",method)
-  put("应用来源","从正整数集合的递归构造出发来考虑。")
-  put("泄题题目",question.replace("解析只供老师看","> 答案是显然成立").replace("\n\n> 答案","\n> 答案"))
-  put("内容不可信",question+"\napi_key=unsafe")
-  put("外部链接",question.replace("恒等式","[[其他笔记]]"))
-  put("图片",question.replace("恒等式","![[图.png]]"))
-  put("讨论","> [!question]\n> 回到“问题1”，我们发现，如果能证明定理，这便意味着结论成立。")
-  put("空白",question.replace("恒等式","\x1b"))
-  put("大文件",question+"x".repeat(300000))
+  const method="---\ntags:\n - math\n - tool_idea\n---\nMethod: Exchange the order of the double sum over positive integers."
+  const question="> [!question] Keep this title out of the excerpt\n> Prove the double sum identity over positive integers.\n> Assume that all terms are nonnegative.\n\nThe solution is for instructors only."
+  put("method-card",method)
+  put("application-source","Start from a recursive construction of the positive integers.")
+  put("answer-in-excerpt",question.replace("The solution is for instructors only.","> The answer is immediate").replace("\n\n> The answer","\n> The answer"))
+  put("untrusted-content",question+"\napi_key=unsafe")
+  put("external-link",question.replace("identity","[[other-note]]"))
+  put("image",question.replace("identity","![[image.png]]"))
+  put("commentary","> [!question]\n> \u56de\u5230\u201c\u95ee\u98981\u201d\uff0c\u6211\u4eec\u53d1\u73b0\uff0c\u5982\u679c\u80fd\u8bc1\u660e\u5b9a\u7406\uff0c\u8fd9\u4fbf\u610f\u5473\u7740\u7ed3\u8bba\u6210\u7acb\u3002")
+  put("control-character",question.replace("identity","\x1b"))
+  put("oversized-note",question+"x".repeat(300000))
   mkdirSync(join(dir,"ignore"))
-  writeFileSync(join(dir,"ignore","子题.md"),question)
-  try{linkSync(join(dir,"ignore","子题.md"),join(dir,"硬链接.md"))}
-  catch(e){if(e.code!=="EPERM") throw e; console.log("跳过硬链接创建，当前系统不允许。")}
-  assert.throws(()=>pick(dir,[],0),/三篇笔记/)
-  put("讨论","")
+  writeFileSync(join(dir,"ignore","nested-question.md"),question)
+  try{linkSync(join(dir,"ignore","nested-question.md"),join(dir,"hard-link.md"))}
+  catch(e){if(e.code!=="EPERM") throw e; console.log("Hard links are unavailable on this system; skipped the link fixture.")}
+  assert.throws(()=>pick(dir,[],0),/Could not find two independent source notes and a separate question/)
+  put("commentary","")
   assert.throws(()=>pick(dir,[],0),/question/)
-  for(const f of ["泄题题目","外部链接","图片"]) put(f,"")
-  put("留出题",question.replace(/\n/g,"\r\n"))
-  put("泄题方法",method+" [[留出题|一题多解]]")
-  put("重复题面","> 证明正整数上的双重求和恒等式。\n> 假设所有项非负。")
+  for(const f of ["answer-in-excerpt","external-link","image"]) put(f,"")
+  put("held-out-question",question.replace(/\n/g,"\r\n"))
+  put("leaking-method",method+" [[held-out-question|multiple-solutions]]")
+  put("duplicate-question","> Prove the double sum identity over positive integers.\n> Assume that all terms are nonnegative.")
   for(let n=0;n<10;n++){
     const r=pick(dir,[],n)
     assert.deepEqual(r,pick(dir,[],n))
-    assert.deepEqual(Object.values(r).map(p=>p.title),["方法卡","应用来源","留出题"])
+    assert.deepEqual(Object.values(r).map(p=>p.title),["method-card","application-source","held-out-question"])
     assert.equal(r.q.text,question.split("\n").slice(1,3).join("\n"))
     verify(dir,r)
   }
-  put("留出题",question.replace("正整数","自然数"))
-  assert.match(pick(dir,[],0).q.text,/自然数/)
-  put("留出题",question+"\npassword=private")
+  put("held-out-question",question.replace("positive integers","natural numbers"))
+  assert.match(pick(dir,[],0).q.text,/natural numbers/)
+  put("held-out-question",question+"\npassword=private")
   assert.throws(()=>pick(dir,[],0),/question/)
-  put("留出题",question)
-  put("未选方法",method+" 非负项可用单调收敛。")
-  assert.equal(pick(dir,["方法卡"],1).a.title,"未选方法")
-  console.log("合成库的隔离、行号、整文件哈希、重放与最近使用测试通过。")
+  put("held-out-question",question)
+  put("unselected-method",method+" Apply monotone convergence to nonnegative terms.")
+  assert.equal(pick(dir,["method-card"],1).a.title,"unselected-method")
+  console.log("Passed synthetic collection isolation, line numbers, file hashes, replay and recency tests.")
 } finally {
   rmSync(dir,{recursive:true,force:true})
 }

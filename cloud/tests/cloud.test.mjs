@@ -126,7 +126,7 @@ test("a changed study ordering requires a restart; another user's writes do not 
   const hidden=ids.find(id=>!p.items.some(x=>x.id===id))
   assert.equal(end.items[0].id,hidden)
   await call("start",{resume:hidden})
-  assert.match(await bad("status",{cursorVersion:1,pageToken:p.next}),/分页已失效/)
+  assert.match(await bad("status",{cursorVersion:1,pageToken:p.next}),/page token is no longer valid/)
   const newFirst=await call("status",{cursorVersion:1})
   const nowEnd=await call("status",{cursorVersion:1,pageToken:newFirst.next})
   assert.equal(new Set([...newFirst.items,...nowEnd.items].map(x=>x.id)).size,21)
@@ -138,13 +138,13 @@ test("new, resume, note, checkpoint and stop all preserve one response per opera
   const [i,j]=await Promise.all([call("start",start),call("start",start)])
   assert.deepEqual(i,j)
   assert.equal((await call("status")).items.length,1)
-  assert.match(await bad("start",{...start,question:"other question"}),/编号已用于/)
+  assert.match(await bad("start",{...start,question:"other question"}),/operation ID was already used/)
   const other=await call("start",start,b)
   assert.notEqual(i.id,other.id)
   const note={study:i.id,run:i.run,text:"same wording",operation:"write.1"}
   const [n,m]=await Promise.all([call("note",note),call("note",note)])
   assert.deepEqual(n,m)
-  assert.match(await bad("note",{...note,text:"edited"}),/编号已用于/)
+  assert.match(await bad("note",{...note,text:"edited"}),/operation ID was already used/)
   assert.notEqual((await call("note",{...note,operation:"write.2"})).id,n.id)
   const fix={study:i.id,run:i.run,checkpoint:"A",operation:"mark.1"}
   const first=await call("checkpoint",fix)
@@ -234,8 +234,8 @@ test("legacy integer SDK and versioned SDK both page via MCP; fallback never sen
   const oldFallback=await fallback.read("status")
   await fallback.read("status",{next:oldFallback.next})
   assert.deepEqual(fallback.wire.map(x=>x.args),[{}, {cursor:20}])
-  assert.match(await bad("status",{pageToken:modernFirst.next}),/不可混用/)
-  assert.match(await bad("status",{cursorVersion:1,cursor:20}),/不可混用/)
+  assert.match(await bad("status",{pageToken:modernFirst.next}),/Do not mix the two/)
+  assert.match(await bad("status",{cursorVersion:1,cursor:20}),/Do not mix the two/)
   await bad("status",{cursor:modernFirst.next})
   await bad("status",{cursorVersion:2})
   await bad("status",{cursorVersion:1,pageToken:modernMemory.next})
@@ -243,7 +243,7 @@ test("legacy integer SDK and versioned SDK both page via MCP; fallback never sen
 
 test("no new size cap for existing legacy payloads: 65,537 characters and 101 refs",async t=>{
   const {call}=fixture(t)
-  const text="字".repeat(65537)
+  const text="\u5b57".repeat(65537)
   const s=await call("start",{question:text})
   assert.equal(s.question,text)
   const context={study:s.id,run:s.run}
@@ -270,7 +270,7 @@ test("injected failure after receipt reservation rolls back both receipt and dat
   ]
   const before=counts(),note={study:s.id,run:s.run,text:"rollback-fixture",operation:"retry-once"}
   failNextNote()
-  assert.match(await bad("note",note),/云端存储暂不可用/)
+  assert.match(await bad("note",note),/Cloud storage is temporarily unavailable/)
   assert.deepEqual(counts(),before)
   const added=await call("note",note)
   assert.deepEqual(await call("note",note),added)

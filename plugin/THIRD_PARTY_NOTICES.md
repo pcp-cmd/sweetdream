@@ -1,3 +1,3 @@
-# 来源范围
+# Upstream provenance
 
-清单结构沿用原私有 SweetDream App 插件。宿主提供 App 和技能加载。本候选不包含宿主源码或 SDK，也不包含实际服务绑定。
+The manifest structure follows the original personal SweetDream app plugin. The host supplies the app and skill loader. No host source, SDK, or live service binding is distributed here.

@@ -3,20 +3,20 @@ import {writeFileSync,readFileSync,readdirSync,appendFileSync} from "node:fs"
 import {join} from "node:path"
 import {rig,messageText} from "./pi.mjs"
 const [extension,cli]=process.argv.slice(2)
-const methodText="对每项积分比较级数的收敛性"
-const proofText="计算每项积分并检验级数的边界"
+const methodText="Integrate each term to compare convergence of the series"
+const proofText="Compute each integral and check the boundary of the series"
 let verdict, methodId=0, reuse=false, weak=false
 const trials=[]
 function respond(body){
   const {A,B,hypothesis,Q}=JSON.parse(messageText(body.messages.at(-1)))
   if(A){
     assert(B&&!Q)
-    return {method:"积分法"+(++methodId),trigger:"比较级数和积分",derivation:"交换积分与求和，比较级数",boundary:"须满足非负条件",quotes:{A:methodText,B:proofText}}
+    return {method:"Integral method "+(++methodId),trigger:"Compare the series with the integral",derivation:"Exchange the integral and the sum to compare the series",boundary:"The terms must be nonnegative",quotes:{A:methodText,B:proofText}}
   }
   assert(!A&&!B)
-  const attempt=weak?"照例可得":reuse?trials[0].attempt:hypothesis.method+"，用积分比较级数，参数为"+Q.text.match(/\d+/)[0]
+  const attempt=weak?"Immediate by the usual argument":reuse?trials[0].attempt:hypothesis.method+": compare the series with the integral; parameter "+Q.text.match(/\d+/)[0]
   trials.push({hypothesis,question:Q.text,attempt})
-  return {verdict,attempt,quote:"判断这个级数是否收敛",counterexample:"去掉非负性则未必成立",check:"对第一个分段另算上界",variation:"参数趋近边界时的估计"}
+  return {verdict,attempt,quote:"Determine whether the series converges",counterexample:"It may fail without nonnegativity",check:"Independently bound the first interval from above",variation:"Estimate as the parameter approaches the boundary"}
 }
 const {vault,agent,project,session,close}=await rig({extension,cli,respond})
 function write(name,text){writeFileSync(join(vault,name+".md"),"---\ntags: [math, tool_idea]\n---\n"+text)}
@@ -30,16 +30,16 @@ function turn(rpc){
     verdict=v
     const {ui,calls}=await rpc("prompt",cmd)
     assert.equal(calls.length,n,ui)
-    if(n)assert(ui.includes("方法.md"),ui)
-    if(n===1)assert(ui.includes("沿用"),ui)
-    console.log(cmd,n,v,ui.split("\n").find(s=>s.startsWith("后续"))??"")
+    if(n)assert(ui.includes("Method.md"),ui)
+    if(n===1)assert(ui.includes("Retest"),ui)
+    console.log(cmd,n,v,ui.split("\n").find(s=>s.startsWith("Next"))??"")
     return ui
   }
 }
 try{
   for(let i=0;i<32;i++){
-    write("材料"+i,methodText+"，"+proofText+"。案例编号"+i)
-    writeFileSync(join(vault,"试题"+i+".md"),"> [!question] 问题\n> 判断这个级数是否收敛，积分比较的参数是 "+i+"。\n\n## 解析\n保留答案，不得泄漏。")
+    write("source-"+i,methodText+"; "+proofText+". Example number "+i)
+    writeFileSync(join(vault,"question-"+i+".md"),"> [!question] Question\n> Determine whether the series converges; the integral parameter is "+i+".\n\n## Solution\nKeep this answer out of the excerpt.")
   }
   await session(project,async rpc=>{
     await rpc("prompt","/dream allow")
@@ -50,7 +50,7 @@ try{
   await session(project,async rpc=>{
     const run=turn(rpc)
     const preview=await run("preview",0,"/dream preview")
-    assert(preview.includes("积分法1"))
+    assert(preview.includes("Integral method 1"))
     await run("supported",1)
     assert.deepEqual(trials[0].hypothesis,trials[2].hypothesis)
     assert.notEqual(trials[0].question,trials[2].question)
@@ -67,22 +67,22 @@ try{
     assert.equal(logs()[6].trail.score,0)
     await run("supported",2)
     const last=logs().at(-1)
-    appendFileSync(join(vault,last.titles[0]+".md"),"\n来源已变更。")
+    appendFileSync(join(vault,last.titles[0]+".md"),"\nThe source was edited.")
     await run("supported",2)
     await run("supported",2,"/dream fresh")
     reuse=true
     const same=await run("supported",1)
-    assert.match(same,/重复原推导/)
+    assert.match(same,/Repeated the derivation on a different question/)
   })
-  console.log("通过 11 轮换题、拒绝、暂停、重启、改源、强制探索和重复检查。")
+  console.log("Passed 11 rounds of retesting, rejection, pause, restart, source changes, fresh exploration, and duplicate checks.")
 } finally { close() }
 
 const other=await rig({extension,cli,respond})
 try{
   reuse=false
   for(let i=0;i<24;i++){
-    writeFileSync(join(other.vault,"样本"+i+".md"),"---\ntags: [tool_idea]\n---\n"+methodText+"，"+proofText+"。案例编号"+i)
-    writeFileSync(join(other.vault,"题面"+i+".md"),"> [!question]\n> 判断这个级数是否收敛，积分上限为 "+i+"。")
+    writeFileSync(join(other.vault,"sample-"+i+".md"),"---\ntags: [tool_idea]\n---\n"+methodText+"; "+proofText+". Example number "+i)
+    writeFileSync(join(other.vault,"problem-"+i+".md"),"> [!question]\n> Determine whether the series converges; the upper limit of the integral is "+i+".")
   }
   await other.session(other.project,async rpc=>{
     await rpc("prompt","/dream allow")
@@ -99,8 +99,8 @@ try{
     await run("supported",1)
     assert.deepEqual(trials.at(-1).hypothesis,unresolved)
     await run("rejected",2)
-    assert.match(await run("supported",1),/已经检验三题/)
+    assert.match(await run("supported",1),/Already checked on three questions/)
     assert.deepEqual(trials.at(-1).hypothesis,unresolved)
-    console.log("第二组 11 轮通过。三次换题失败后，首轮受限的方法排在新获支持的方法前面。三题封顶。")
+    console.log("The second 11-round suite passed. After three failed follow-ups, the method first marked limited ranks before a newly supported method. The cap is three questions.")
   })
 }finally{other.close()}

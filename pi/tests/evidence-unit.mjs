@@ -6,14 +6,14 @@ function doc(kind,text){
  const hash=createHash("sha256").update(text).digest("hex")
  return {kind,id:kind+"-"+hash.slice(0,16)+"-7",text,from:7,path:kind+".md",hash}
 }
-const gap=doc("gap","核对 x ≠ y，f:\\mathbb{R} \\to U，K ⊄ I。")
-const math=doc("math","严格区分 x² 与 x2。\n\n"+"重复测试𐀀并保留非基本平面字符。".repeat(8))
+const gap=doc("gap","Check x ≠ y, f:\\mathbb{R} \\to U, and K ⊄ I.")
+const math=doc("math","Distinguish x² from x2.\n\n"+"Repeat 𐀀 to check code points outside the Basic Multilingual Plane.".repeat(8))
 const docs=[gap,math]
 const book=evidenceBook(docs,{round:20})
-const body={route:"合成测试",argument:"f:\\mathbb{R} \\to U，x² ≠ x2。",obstacle:"需复核。"}
-const draft=book.draft({...body,citations:[{id:"不应记录的回复"}],untrusted:"不应记录的回复"})
+const body={route:"Synthetic test",argument:"f:\\mathbb{R} \\to U, x² ≠ x2.",obstacle:"Needs review."}
+const draft=book.draft({...body,citations:[{id:"Response that must not be saved"}],untrusted:"Response that must not be saved"})
 assert.deepEqual(readCitationDraft(draft).body,body)
-assert(!JSON.stringify(draft).includes("不应记录"))
+assert(!JSON.stringify(draft).includes("must not be saved"))
 book.available()
 const passages=book.input.passages
 const shape=book.shape(),repair=book.shape(true)
@@ -42,12 +42,12 @@ for(const [citations,code] of [
 ]){
  assert.throws(()=>book.resolve(draft,{citations}),e=>e instanceof CitationIssue&&e.issue.code===code)
 }
-assert.throws(()=>book.resolve(draft,{citations:ids,argument:"伪造推导"},true),/编号/)
+assert.throws(()=>book.resolve(draft,{citations:ids,argument:"fabricated argument"},true),/passage IDs/)
 const other=evidenceBook(docs,{round:21})
-assert.throws(()=>other.resumeDraft(draft),/研究范围/)
-assert.throws(()=>other.resolve(other.draft(body),{citations:ids}),/本轮/)
-assert.throws(()=>other.resumeChecked(checked),/证据断点/)
-assert.throws(()=>book.resumeDraft({...draft,body:{...body,argument:"篡改"}}),/研究范围/)
+assert.throws(()=>other.resumeDraft(draft),/The excerpt, source, or scope changed/)
+assert.throws(()=>other.resolve(other.draft(body),{citations:ids}),/from this round/)
+assert.throws(()=>other.resumeChecked(checked),/evidence checkpoint is damaged/)
+assert.throws(()=>book.resumeDraft({...draft,body:{...body,argument:"altered draft"}}),/The excerpt, source, or scope changed/)
 const legacy=structuredClone(checked)
 delete legacy.seal
 for(const c of legacy.attempt.citations){delete c.offset;delete c.from}
@@ -55,8 +55,8 @@ assert.deepEqual(book.resumeChecked(readChecked(legacy)),legacy.attempt)
 for(const [index,token,change] of [[0,"≠","="],[0,"⊄","⊆"],[0," ",""],[1,"x²","x2"]]){
  const spoof=structuredClone(legacy)
  spoof.attempt.citations[index].quote=spoof.attempt.citations[index].quote.replace(token,change)
- assert.throws(()=>book.resumeChecked(readChecked(spoof)),/研究范围/)
+ assert.throws(()=>book.resumeChecked(readChecked(spoof)),/The excerpt, source, or scope changed/)
 }
-assert.throws(()=>book.draft({...body,argument:"cookie: test-only"}),/试证正文/)
-assert.throws(()=>evidenceBook([doc("math","短句\n\n短句")],{}).available(),/安全片段/)
-console.log("通过：当前编号枚举、数学符号/空格/来源逐字校验、禁止跨空白拼引文、数字与双字节符号、跨轮/篡改拒绝、旧断点兼容。")
+assert.throws(()=>book.draft({...body,argument:"cookie: test-only"}),/The argument is missing, too long, or contains unsupported content/)
+assert.throws(()=>evidenceBook([doc("math","Tiny\n\nTiny")],{}).available(),/No safe exact excerpts/)
+console.log("Passed: current passage IDs, exact notation and white space, no joining across omitted text, Unicode, refusal for spoofed or older rounds, and legacy checkpoints.")

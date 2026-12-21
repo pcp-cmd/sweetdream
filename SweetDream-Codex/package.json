@@ -1,0 +1,9 @@
+{
+  "name": "sweetdream-codex",
+  "type": "module",
+  "private": true,
+  "version": "1.0.0",
+  "optionalDependencies": {"@obelisk-apps/cli": "0.5.0"},
+  "engines": {"node": ">=22.19"},
+  "scripts": {"test":"node --experimental-strip-types --test tests/*.mjs"}
+}

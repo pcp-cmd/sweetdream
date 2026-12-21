@@ -1,4 +1,0 @@
-interface:
-  display_name: "SweetDream"
-  short_description: "Explore questions, record what you found, and continue in a later conversation."
-  default_prompt: "Use SweetDream to explore freely."

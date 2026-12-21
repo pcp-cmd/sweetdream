@@ -1,0 +1,4 @@
+interface:
+  display_name: "SweetDream 本地版"
+  short_description: "在本地自由研究或续题，按需从旧笔记寻找线索，核对原文和记录新想法"
+  default_prompt: "$sweetdream"

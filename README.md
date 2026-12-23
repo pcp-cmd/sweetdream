@@ -27,6 +27,16 @@ The [project review test](pi/check.mjs#L116-L155) uses simulated model replies t
 
 Pi also has a [math-oriented exploration mode](pi/explore.ts#L120-L174). The model proposes a method from two notes before it sees the question set aside to test that method. SweetDream saves the attempt, the reported boundary or counterexample, and a possible variation. A later run can test the saved method on a different question or look for a fresh connection. In [focused study](pi/research.ts#L313-L389), the previous review directs the next lookup, and the next attempt sees the earlier work. Source checks and checkpoints preserve that handoff. A quotation can be exact without supporting a claim.
 
+## Case study: from a square root to a sharp cutoff
+
+In a December 12, 2026 exploration test, SweetDream selected two notes from a 468-note Obsidian math vault. One analyzed how often an error crosses a threshold; the other bounded the sum of the errors. The research model connected them: a summable cost can control how often a fixed threshold is crossed, almost everywhere.
+
+Only then did the model see a third note's problem, without its solution. It asked whether a series with square-root singularities converges absolutely for almost every real number. The model asked a broader question: **what if the exponent is not one half?**
+
+For arbitrary real locations $r_n$ and weights with $\sum_n |a_n| < \infty$, the resulting argument gave the exact range of positive exponents for which $\sum_n a_n/|x-r_n|^\alpha$ is guaranteed to converge absolutely almost everywhere: **$0<\alpha<1$**. At $\alpha=1$, it constructed locations and weights for which the series diverges on a set of positive measure.
+
+This test used the Pi workflow to select and verify actual notes, with model responses generated in a separate context and replayed through the interface. It is a worked generalization of an exercise, not a claim of a new mathematical theorem or a fully autonomous live model run.
+
 ## Try the project loop
 
 With Node.js 24, run the offline suite from this checkout:
@@ -42,6 +52,7 @@ To try the workflow in Pi, follow the [setup guide](pi/README.md). In a project,
 
 ## What runs where
 
+- [**Codex for Windows**](https://github.com/pcp-cmd/sweetdream/releases/tag/v1.0.0): the separately published SweetDream 1.0 source release.
 - [**Pi extension**](pi/README.md): local records for project review and math-oriented studies. It can work without the cloud service.
 - [**Cloud record service**](cloud/README.md): stores studies, notes, links, and checkpoints. It requires a trusted identity adapter. It does not run a model or schedule research.
 - [**ChatGPT plugin template**](plugin/README.md): connects a conversation to the record service once configured. The template has no live app binding and does not start work on its own.

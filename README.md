@@ -25,13 +25,13 @@ SweetDream keeps the original evidence alongside later corrections and links. A 
 
 ## Case study: from a square root to a sharp cutoff
 
-In a single December 12, 2026 exploratory test, an earlier SweetDream prototype selected two notes from a 468-note Obsidian math vault. One analyzed how often an error crosses a threshold; the other bounded the sum of the errors. The research model connected them: a summable cost can control how often a fixed threshold is crossed, almost everywhere.
+In a single exploratory test on December 12, 2026, we supplied SweetDream with two notes selected from a 468-note Obsidian math vault. The model connected their methods to control how often an error crosses a threshold, almost everywhere.
 
-Only then did the model see a third note's problem, without its solution. It asked whether a series with square-root singularities converges absolutely for almost every real number. The model asked a broader question: **what if the exponent is not one half?**
+It then saw a separate problem about a series with square-root singularities, without its original solution. The model asked: **what if the exponent is not one half?**
 
-For arbitrary real locations $r_n$ and weights with $\sum_n |a_n| < \infty$, the resulting argument gave the exact range of positive exponents for which $\sum_n a_n/|x-r_n|^\alpha$ is guaranteed to converge absolutely almost everywhere: **$0<\alpha<1$**. At $\alpha=1$, it constructed locations and weights for which the series diverges on a set of positive measure.
+For arbitrary real locations $r_n$ and absolutely summable weights $\sum_n |a_n| < \infty$, it obtained the precise range of positive exponents guaranteeing almost-everywhere absolute convergence of $\sum_n a_n/|x-r_n|^\alpha$: **$0<\alpha<1$**. At the critical exponent $\alpha=1$, it constructed a counterexample with divergence on a set of positive measure.
 
-The recorded Codex host was GPT-6.3 Astra (high). Separate GPT-6.1 Sol reasoning calls proposed and tested the method and explored its variation; GPT-6.2 Sol participated in a proof check. The test selected and verified actual notes, with model responses generated in separate contexts and replayed through the earlier interface. The exponent generalization was not a preselected target. It is a worked generalization of an exercise, not a claim of a new mathematical theorem or an uninterrupted autonomous run. The two-source setup was a controlled experiment, not a research limit. [Historical experiment implementation](https://github.com/pcp-cmd/sweetdream/blob/e82ca14086252f966c6cdc18a6face914c8a0dee/pi/explore.ts#L120-L174).
+SweetDream recorded the method, source references, generalization, and counterexample. The Codex host was GPT-6.3 Astra (high); independent GPT-6.1 Sol reasoning and a GPT-6.2 Sol proof check were replayed through the earlier test interface. Two notes were the setup for that experiment, not a limit on research.
 
 ## Local history organization
 

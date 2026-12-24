@@ -8,7 +8,7 @@ SweetDream is a research workspace for keeping that experience in play across se
 
 ## Two versions
 
-- [**Codex**](codex/README.md): a Windows research runtime with local SQLite storage, readable Markdown notes, source references, links, corrections and checkpoints. It can work without the cloud service.
+- [**Local**](codex/README.md): a Windows research runtime with local SQLite storage, readable Markdown notes, source references, links, corrections and checkpoints. It can work without the cloud service. The current installer provides a Codex adapter; other hosts require separate integration.
 - [**Cloud**](cloud/README.md): a record service for studies, notes, links and checkpoints, with a [ChatGPT integration template](cloud/plugin/README.md). It requires a trusted identity adapter; it neither runs a model nor schedules research.
 
 ## Why SweetDream exists
@@ -21,7 +21,7 @@ The model makes the intellectual move: it abstracts a method, compares its assum
 
 Start with a question, resume an unfinished study, or leave the direction open. The model can read relevant earlier notes, connect methods, propose a new question, investigate a change in assumptions, and preserve the result or failure for the next session. It is not restricted to a fixed number of notes.
 
-SweetDream keeps the original evidence alongside later corrections and links. A checkpoint marks where to pick up; it is not a claim that the work is complete. In Codex, the host model performs the research and uses the local tools to preserve its records.
+SweetDream keeps the original evidence alongside later corrections and links. A checkpoint marks where to pick up; it is not a claim that the work is complete. In the local version, the host model performs the research and uses the local tools to preserve its records.
 
 ## Case study: from a square root to a sharp cutoff
 
@@ -39,11 +39,11 @@ When you explicitly want to organize previous Codex sessions, SweetDream can use
 
 ## Get started
 
-- **Codex:** follow the [Windows setup guide](codex/README.md) and use `$sweetdream` in a new Codex conversation. The [earlier v1.0.0 release](https://github.com/pcp-cmd/sweetdream/releases/tag/v1.0.0) remains available.
+- **Local:** follow the [Windows setup guide](codex/README.md) and use `$sweetdream` in a new Codex conversation. The [earlier v1.0.0 release](https://github.com/pcp-cmd/sweetdream/releases/tag/v1.0.0) remains available.
 - **Cloud:** follow the [record-service setup guide](cloud/README.md) and configure a trusted identity adapter before connecting the [ChatGPT integration](cloud/plugin/README.md).
 
 Offline tests do not require a model API key. Live research uses the model configured by the host and may consume its allowance or incur charges. The offline tests do not establish live service reliability or the correctness of model reasoning.
 
 ## License
 
-Project-owned Codex source is available under [MIT](codex/LICENSE), copyright 2026 ALEKSI b. Cloud and its integration template retain their existing license status. Third-party components retain their own terms.
+SweetDream's project-owned source is licensed under the [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE), copyright 2026 ALEKSI b. The license excludes Anthropic and its covered affiliates, systems and uses as defined in its text; independent third-party use is subject to the actual license terms. This is source-available, not the standard MIT or an OSI-approved open-source license. Earlier MIT grants and third-party licenses remain unaffected. See [license scope](LICENSE-SCOPE.md) and the [upstream license project](https://github.com/the-shop/mitnc).

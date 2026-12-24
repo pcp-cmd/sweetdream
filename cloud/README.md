@@ -24,4 +24,4 @@ Run `npm test` with Node.js 24 for its SQLite module. No third-party runtime dep
 
 The technical base is Sites v1, service version 0.4.0. This version preserves the first migration and includes a separate migration and Worker entry point. It excludes the generic Vinext template, unused UI, sample apps, private binding identifiers, and deployment scripts. See [provenance](provenance/) and [third-party notices](THIRD_PARTY_NOTICES.md).
 
-The source is publicly viewable. No first-party license has been selected; public visibility does not grant additional permissions to use, modify, or redistribute it. Third-party materials follow their included terms. This service is not published to npm and does not claim production acceptance.
+Project-owned files are distributed under [MITNC-1.0](LICENSE), subject to the [repository license scope](../LICENSE-SCOPE.md). Third-party materials follow their included terms. This service is not published to npm and does not claim production acceptance.

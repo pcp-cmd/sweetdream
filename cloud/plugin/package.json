@@ -2,6 +2,7 @@
   "name": "sweetdream-plugin-template",
   "version": "1.0.1",
   "private": true,
+  "license": "SEE LICENSE IN LICENSE",
   "type": "module",
   "engines": {
     "node": ">=22.19.0"

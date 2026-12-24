@@ -1,4 +1,4 @@
-# SweetDream 1.0 · Codex 运行说明
+# SweetDream 1.0 · Local 运行说明
 
 ## 本机
 

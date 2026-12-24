@@ -1,1 +1,0 @@
-Rank and nullity can distinguish injective and surjective linear maps in finite-dimensional vector spaces. Before transferring the same argument to other objects, check the corresponding roles of finiteness and equal dimension.

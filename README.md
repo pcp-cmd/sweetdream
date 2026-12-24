@@ -1,60 +1,49 @@
-# SweetDream
+# SweetDream 1.0
 
 **Let the work change the next question.**
 
-Imagine a service that keeps timing out. A cold start with an empty cache works once. On another day, it times out again. When those two observations meet, the useful question changes. What was different between the two cold starts?
+An attempt leaves a trace. That trace meets an earlier note or a new observation. The next question, test, or direction changes.
 
-SweetDream is a research workspace for keeping that kind of experience in play across sessions. A result gives you something to build on. A partial result marks where you still need an argument. A failed approach or a counterexample can tell you what to try differently. Finding the old note is useful. The loop closes when reading it changes what you do next.
+SweetDream is a research workspace for keeping that experience in play across sessions. A result gives you something to build on. A partial result marks where you still need an argument. A failed approach or counterexample can tell you what to try differently. The loop closes when reading an old note changes what you do next.
 
-```text
-An attempt leaves a trace.
-  ↓
-That trace meets another note or a new observation.
-  ↓
-The next question, test, or direction changes.
-  ↳ The next attempt leaves a trace of its own.
-```
+## Two versions
 
-## Start with what catches your attention
+- [**Codex**](codex/README.md): a Windows research runtime with local SQLite storage, readable Markdown notes, source references, links, corrections and checkpoints. It can work without the cloud service.
+- [**Cloud**](cloud/README.md): a record service for studies, notes, links and checkpoints, with a [ChatGPT integration template](cloud/plugin/README.md). It requires a trusted identity adapter; it neither runs a model nor schedules research.
 
-A question can lead back to old work. An old note can also start a question you hadn't planned to ask. In the [ChatGPT workflow](plugin/skills/sweetdream/SKILL.md), you can name a subject, ask to continue, or leave the direction open. The model can revisit a saved note, follow its links to earlier work, and add a correction without replacing the original. A brief question can stand on its own. You can pause with a note about where to pick up, or end the exploration without a report.
+## Why SweetDream exists
 
-You can keep both why an idea looked promising and what eventually got in its way. Those two pieces of information are often more useful together than a polished summary.
+Memory should do more than retrieve past answers. Even a rule that worked yesterday may fail when its conditions change. The research goal is to seek more general principles that explain multiple observations and make testable predictions, rather than accumulate isolated facts.
 
-## What the next run actually gets
+The model makes the intellectual move: it abstracts a method, compares its assumptions with a new problem, and investigates where the method breaks. The workspace preserves the evidence and the history of that move. Explanatory power, predictive power and explicit boundaries are directions for research, not measured scores or promises of self-improvement.
 
-The [project review test](pi/check.mjs#L116-L155) uses simulated model replies to exercise the cold-start example. SweetDream proposes a check from two earlier observations. You supply a new observation and approve a finding for a phrase you choose. A later Pi task that matches the phrase receives that finding as context. If you record a contradiction and revoke the finding, the hint stops appearing. The next review receives the contradiction alongside the earlier evidence, including the original question and its recorded outcome. That is the feedback path the test checks. It does not test whether a live model will draw the right conclusion.
+## Open-ended research
 
-Pi also has a [math-oriented exploration mode](pi/explore.ts#L120-L174). The model proposes a method from two notes before it sees the question set aside to test that method. SweetDream saves the attempt, the reported boundary or counterexample, and a possible variation. A later run can test the saved method on a different question or look for a fresh connection. In [focused study](pi/research.ts#L313-L389), the previous review directs the next lookup, and the next attempt sees the earlier work. Source checks and checkpoints preserve that handoff. A quotation can be exact without supporting a claim.
+Start with a question, resume an unfinished study, or leave the direction open. The model can read relevant earlier notes, connect methods, propose a new question, investigate a change in assumptions, and preserve the result or failure for the next session. It is not restricted to a fixed number of notes.
+
+SweetDream keeps the original evidence alongside later corrections and links. A checkpoint marks where to pick up; it is not a claim that the work is complete. In Codex, the host model performs the research and uses the local tools to preserve its records.
 
 ## Case study: from a square root to a sharp cutoff
 
-In a December 12, 2026 exploration test, SweetDream selected two notes from a 468-note Obsidian math vault. One analyzed how often an error crosses a threshold; the other bounded the sum of the errors. The research model connected them: a summable cost can control how often a fixed threshold is crossed, almost everywhere.
+In a single December 12, 2026 exploratory test, an earlier SweetDream prototype selected two notes from a 468-note Obsidian math vault. One analyzed how often an error crosses a threshold; the other bounded the sum of the errors. The research model connected them: a summable cost can control how often a fixed threshold is crossed, almost everywhere.
 
 Only then did the model see a third note's problem, without its solution. It asked whether a series with square-root singularities converges absolutely for almost every real number. The model asked a broader question: **what if the exponent is not one half?**
 
 For arbitrary real locations $r_n$ and weights with $\sum_n |a_n| < \infty$, the resulting argument gave the exact range of positive exponents for which $\sum_n a_n/|x-r_n|^\alpha$ is guaranteed to converge absolutely almost everywhere: **$0<\alpha<1$**. At $\alpha=1$, it constructed locations and weights for which the series diverges on a set of positive measure.
 
-This test used the Pi workflow to select and verify actual notes, with model responses generated in a separate context and replayed through the interface. It is a worked generalization of an exercise, not a claim of a new mathematical theorem or a fully autonomous live model run.
+The recorded Codex host was GPT-6.3 Astra (high). Separate GPT-6.1 Sol reasoning calls proposed and tested the method and explored its variation; GPT-6.2 Sol participated in a proof check. The test selected and verified actual notes, with model responses generated in separate contexts and replayed through the earlier interface. The exponent generalization was not a preselected target. It is a worked generalization of an exercise, not a claim of a new mathematical theorem or an uninterrupted autonomous run. The two-source setup was a controlled experiment, not a research limit. [Historical experiment implementation](https://github.com/pcp-cmd/sweetdream/blob/e82ca14086252f966c6cdc18a6face914c8a0dee/pi/explore.ts#L120-L174).
 
-## Try the project loop
+## Local history organization
 
-With Node.js 24, run the offline suite from this checkout:
+When you explicitly want to organize previous Codex sessions, SweetDream can use [Obelisk](https://github.com/tommy0103/obelisk) by tommy0103 and contributors, through the optional `@obelisk-apps/cli@0.5.0` dependency. Its parser and incremental indexer turn local transcript events into structured records. SweetDream restricts project scope and visible messages, then exports a local JSONL snapshot. Obelisk is not used for routine note retrieval, research decisions or checkpoint storage. It is separately licensed under AGPL-3.0 and is not bundled.
 
-```sh
-cd pi
-npm test
-```
+## Get started
 
-The project review test runs here. It needs neither an installed Pi host nor an API key or network access.
+- **Codex:** follow the [Windows setup guide](codex/README.md) and use `$sweetdream` in a new Codex conversation. The [earlier v1.0.0 release](https://github.com/pcp-cmd/sweetdream/releases/tag/v1.0.0) remains available.
+- **Cloud:** follow the [record-service setup guide](cloud/README.md) and configure a trusted identity adapter before connecting the [ChatGPT integration](cloud/plugin/README.md).
 
-To try the workflow in Pi, follow the [setup guide](pi/README.md). In a project, use `/dream on` to enable project review, add your own observations with `/dream note`, and use `/dream run` to ask what would distinguish competing explanations. In this mode you supply the result of that check; SweetDream doesn't run the experiment for you.
+Offline tests do not require a model API key. Live research uses the model configured by the host and may consume its allowance or incur charges. The offline tests do not establish live service reliability or the correctness of model reasoning.
 
-## What runs where
+## License
 
-- [**Codex for Windows**](https://github.com/pcp-cmd/sweetdream/releases/tag/v1.0.0): the separately published SweetDream 1.0 source release.
-- [**Pi extension**](pi/README.md): local records for project review and math-oriented studies. It can work without the cloud service.
-- [**Cloud record service**](cloud/README.md): stores studies, notes, links, and checkpoints. It requires a trusted identity adapter. It does not run a model or schedule research.
-- [**ChatGPT plugin template**](plugin/README.md): connects a conversation to the record service once configured. The template has no live app binding and does not start work on its own.
-
-Live Pi work uses your configured model. It may send selected material to its provider and incur charges. Focused study has no fixed total request cap. Use `/dream cancel` to prevent further requests. The offline tests do not validate a live deployment or the quality of model reasoning.
+Project-owned Codex source is available under [MIT](codex/LICENSE), copyright 2026 ALEKSI b. Cloud and its integration template retain their existing license status. Third-party components retain their own terms.

@@ -1,6 +1,6 @@
-# SweetDream Cloud Record Service 0.4.0
+# SweetDream 1.0 · Cloud Record Service
 
-This source candidate is based on the Sites v1 record service. It stores an account's studies, notes, links, and checkpoints. It neither calls a model nor schedules research. The Pi extension can run without it. No live database, account identifier, or site binding is included.
+This record service is based on the Sites v1 record service. It stores an account's studies, notes, links, and checkpoints. It neither calls a model nor schedules research. The local Codex runtime can run without it. The [ChatGPT integration template](plugin/README.md) connects a conversation to this service once configured. No live database, account identifier, or site binding is included.
 
 ## Test offline
 
@@ -22,6 +22,6 @@ Run `npm test` with Node.js 24 for its SQLite module. No third-party runtime dep
 
 ## Provenance and terms
 
-The technical base is Sites v1, service version 0.4.0. This candidate preserves the first migration and includes a separate migration and Worker entry point. It excludes the generic Vinext template, unused UI, sample apps, private binding identifiers, and deployment scripts. See [provenance](provenance/) and [third-party notices](THIRD_PARTY_NOTICES.md).
+The technical base is Sites v1, service version 0.4.0. This version preserves the first migration and includes a separate migration and Worker entry point. It excludes the generic Vinext template, unused UI, sample apps, private binding identifiers, and deployment scripts. See [provenance](provenance/) and [third-party notices](THIRD_PARTY_NOTICES.md).
 
-The source is publicly viewable. No first-party license has been selected; public visibility does not grant additional permissions to use, modify, or redistribute it. Third-party materials follow their included terms. This candidate is not published to npm and does not claim production acceptance.
+The source is publicly viewable. No first-party license has been selected; public visibility does not grant additional permissions to use, modify, or redistribute it. Third-party materials follow their included terms. This service is not published to npm and does not claim production acceptance.

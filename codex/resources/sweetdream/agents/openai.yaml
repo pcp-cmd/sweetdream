@@ -1,0 +1,4 @@
+interface:
+  display_name: "SweetDream 本地版"
+  short_description: "自由研究、按需回看记忆，完整稿自动归入本题已绑定的本机知识库"
+  default_prompt: "$sweetdream"

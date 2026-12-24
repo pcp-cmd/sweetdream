@@ -1,0 +1,12 @@
+/.sweetdream-local/
+/SweetDream-Codex/node_modules/
+/.codex/
+
+**/__pycache__/
+**/.sweetdream-local/
+**/node_modules/
+*.sqlite*
+*.jsonl
+*.env
+**/history-source.json
+**/connection.json

@@ -33,6 +33,16 @@ For arbitrary real locations $r_n$ and absolutely summable weights $\sum_n |a_n|
 
 SweetDream recorded the method, source references, generalization, and counterexample. The Codex host was GPT-6.3 Astra (high); independent GPT-6.1 Sol reasoning and a GPT-6.2 Sol proof check were replayed through the earlier test interface. Two notes were the setup for that experiment, not a limit on research.
 
+## Selected research outcomes
+
+SweetDream preserves not only successful answers, but also conditional results, exact tests and failures that change the next research question.
+
+- [Conditional persistence results (A11 and C5)](research/conditional-persistence.md): two internally reviewed, explicitly scoped results in an ongoing study of ordinary Tor.
+- [A machine-checked matrix criterion (M19)](research/matrix-criterion.md): the rank/factorization test, its evidence boundary, and a small independently reproducible example.
+- [A detector can miss a real signal](research/window-detector.md): a concrete algebraic calibration example in which a sufficient counting test fails.
+
+See the [research notes](research/README.md) for assumptions, evidence status and runnable examples. The unrestricted persistence problem remains open; the original proofs and private research archive are not included.
+
 ## Local history organization
 
 When you explicitly want to organize previous Codex sessions, SweetDream can use [Obelisk](https://github.com/tommy0103/obelisk) by tommy0103 and contributors, through the optional `@obelisk-apps/cli@0.5.0` dependency. Its parser and incremental indexer turn local transcript events into structured records. SweetDream restricts project scope and visible messages, then exports a local JSONL snapshot. Obelisk is not used for routine note retrieval, research decisions or checkpoint storage. It is separately licensed under AGPL-3.0 and is not bundled.

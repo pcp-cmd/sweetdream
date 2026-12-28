@@ -8,6 +8,7 @@ import {original} from "./legacy.ts"
 import {captionRow,must,Rejected} from "./wire.mjs"
 import {ToolError} from "./stdio.ts"
 import {createHash} from "node:crypto"
+import {researchAudit} from "./research.mjs"
 
 function fail(e){
   return e instanceof Rejected || e instanceof ToolError ? e.message :
@@ -17,7 +18,7 @@ const tables={
   topics:"id,question,checkpoint,updated",notes:"*",note_documents:"id,markdown",sources:"*",
   descriptions:"*",description_history:"*",previous_checkpoints:"*",sync_clock:"*",history_source:"*"
 }
-export function audit(db,root){
+export function audit(db,root,rebuild=false){
   must(db.prepare("PRAGMA user_version").get().user_version===12,"请先用本机安装程序升级研究库。")
   must(!db.prepare("SELECT 1 FROM sqlite_schema WHERE type IN ('trigger','view')").get(),"库内出现不受支持的触发器或视图。")
   must(db.prepare("PRAGMA integrity_check").get().integrity_check==="ok"&&!db.prepare("PRAGMA foreign_key_check").get(),
@@ -49,10 +50,12 @@ export function audit(db,root){
   const rows=db.prepare("SELECT * FROM notes ORDER BY rowid").all()
   const ids=new Map(rows.map(r=>[r.id,r]))
   const links=[]
+  const research=researchAudit(db,rebuild)
   const mirrors={missing:0,edited:0,pending:db.prepare("SELECT count(*) AS n FROM note_documents WHERE pending=1").get().n}
   for(const r of rows){
     const {meta,body,sources}=documentRow(db,r)
     must(byTopic.has(r.topic)&&body.trim()&&Array.isArray(meta.refs)&&Array.isArray(sources),"笔记元数据有误。")
+    research.check(r,meta)
     const internal=[]
     for(const id of meta.refs){
       if(ids.has(id))internal.push(id)
@@ -84,7 +87,7 @@ export function audit(db,root){
     for(const row of db.prepare("SELECT "+cols+" FROM "+name+(name==="previous_checkpoints"?" ORDER BY topic,at,body":name==="description_history"?" ORDER BY id,revision":" ORDER BY 1")).iterate())
       hash.update(JSON.stringify(row)+"\n")
   }
-  return {verified:true,local:total,contentHash:hash.digest("hex"),...(root?{mirrors}:{})}
+  return {verified:true,local:total,contentHash:hash.digest("hex"),...research.result(),...(root?{mirrors}:{})}
 }
 
 function openRead(path){
@@ -193,6 +196,7 @@ export async function admin([action,path,extra,...rest]){
     let result
     must(!rest.length&&(!extra||action==="restore"),"请核对本机存储命令。")
     if(action==="check"&&!path)result=existsSync(file)?inspect():{storage:"sqlite",empty:true}
+    else if(action==="reindex"&&!path)result=transaction(false,db=>audit(db,memories,true))??{storage:"sqlite",empty:true}
     else if(action==="migrate"&&!path){
       result=transaction(true,db=>audit(db,memories))
     } else if(action==="mirrors"&&!path){
@@ -218,7 +222,7 @@ export async function admin([action,path,extra,...rest]){
       const {importHistory}=await import("./sync.mjs")
       must(check(resolve(path)),"找不到导入文件。")
       result={...importHistory(JSON.parse(readFileSync(path,"utf8")),boundLibrary()),...inspect()}
-    }else throw new Rejected("可用操作为 check、migrate、mirrors、backup、restore、export-cloud、import。")
+    }else throw new Rejected("可用操作为 check、migrate、mirrors、reindex、backup、restore、export-cloud、import。")
     console.log(JSON.stringify(result))
   }catch(e){
     console.error(JSON.stringify({error:fail(e)}))

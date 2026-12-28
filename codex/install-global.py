@@ -5,10 +5,10 @@ from contextlib import closing
 
 ROOT=Path(__file__).resolve().parent
 CODE=ROOT/"SweetDream-Codex"
-VERSION="0.12.0"
+VERSION="0.17.1"
 BEGIN="# >>> SweetDream managed MCP >>>"
 END="# <<< SweetDream managed MCP <<<"
-FILES="main.ts tools.ts legacy.ts notes.ts recall.ts stdio.ts project.ts global.mjs storage.mjs connector.mjs guide.mjs library.mjs catalog.py archive.py archive_index.py manuscript.mjs sync.mjs wire.mjs organize.mjs package.json package-lock.json".split()
+FILES="main.ts tools.ts legacy.ts notes.ts recall.ts research.mjs review.mjs validation.ts stdio.ts project.ts global.mjs storage.mjs connector.mjs guide.mjs library.mjs catalog.py archive.py archive_index.py manuscript.mjs sync.mjs wire.mjs organize.mjs package.json package-lock.json".split()
 class SetupError(RuntimeError):pass
 def need(ok,msg):
     if not ok: raise SetupError(msg)

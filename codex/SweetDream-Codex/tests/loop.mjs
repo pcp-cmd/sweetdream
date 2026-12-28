@@ -22,7 +22,7 @@ const neutral=row=>assert.deepEqual(Object.keys(row).sort(),["checkpoint","id","
 
 test("research tools plus sync, no bootstrapping on inspection or invalid inputs",async()=>{
   assert.deepEqual(tools.map(t=>t.name),["dream_status","dream_manuscript","dream_sync","dream_start","dream_stop","dream_note","dream_memory","dream_verify"])
-  assert.deepEqual(Object.keys(tools.find(t=>t.name==="dream_start").inputSchema.properties).sort(),["history","question","resume"])
+  assert.deepEqual(Object.keys(tools.find(t=>t.name==="dream_start").inputSchema.properties).sort(),["hints","history","question","resume"])
   assert.deepEqual((await call("status")).studies,[])
   await assert.rejects(call("continue",{run:"invalid"}))
   await assert.rejects(call("start",{ticket:"old"}))

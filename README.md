@@ -8,7 +8,7 @@ SweetDream is a research workspace for keeping that experience in play across se
 
 ## Two versions
 
-- [**Local**](codex/README.md): a Windows research runtime with local SQLite storage, readable Markdown notes, source references, links, corrections and checkpoints. It can work without the cloud service. The current installer provides a Codex adapter; other hosts require separate integration.
+- [**Local**](codex/README.md) (runtime **0.17.1**): a Windows research runtime with local SQLite storage, readable Markdown notes, source references, links, corrections and checkpoints. It can work without the cloud service. The current installer provides a Codex adapter; other hosts require separate integration.
 - [**Cloud**](cloud/README.md): a record service for studies, notes, links and checkpoints, with a [ChatGPT integration template](cloud/plugin/README.md). It requires a trusted identity adapter; it neither runs a model nor schedules research.
 
 ## Why SweetDream exists

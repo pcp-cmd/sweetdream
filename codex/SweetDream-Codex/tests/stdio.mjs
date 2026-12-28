@@ -70,7 +70,7 @@ async function test(){
     assert.equal((await ask("initialize")).error.code,-32602)
     const ready=(await ask("initialize",{protocolVersion:"2025-06-18",clientInfo:{name:"fixture",version:"1"},capabilities:{}})).result
     assert.equal(ready.protocolVersion,"2025-06-18")
-    assert.equal(ready.serverInfo.version,"0.12.0")
+    assert.equal(ready.serverInfo.version,"0.17.1")
     assert.deepEqual(ready.capabilities,{tools:{}})
     assert.equal((await ask("tools/list")).error.code,-32002)
     send("notifications/initialized")

@@ -86,6 +86,10 @@ export function schema(db:DatabaseSync,root=memories) {
   // A 0.11 process can finish a final save after installation. Reconcile only
   // rows without a document, never load an edited file back over a saved body.
   db.exec("INSERT OR IGNORE INTO sync_clock SELECT id,CASE WHEN checkpoint IS NULL THEN 0 ELSE updated END FROM topics;")
+  // The document primary key is also a foreign key to notes. In a consistent
+  // database equal cardinalities imply complete coverage. Avoid probing every
+  // note on every tool call. Full audits still check all IDs, hashes and FKs.
+  if(db.prepare("SELECT (SELECT count(*) FROM notes)=(SELECT count(*) FROM note_documents) AS complete").get()!.complete)return
   const missing=db.prepare("SELECT id,hash FROM notes n WHERE NOT EXISTS (SELECT 1 FROM note_documents d WHERE d.id=n.id)").all()
   for (const r of missing) {
     const path=filename(String(r.id),root)
@@ -99,9 +103,35 @@ export function schema(db:DatabaseSync,root=memories) {
 
 export function storedDocument(db:DatabaseSync,id:string,hash:unknown) {
   const row=db.prepare("SELECT markdown FROM note_documents WHERE id=?").get(id)
-  if(typeof row?.markdown!=="string" || digest(row.markdown)!==hash)
+  return verifiedDocument(row?.markdown,hash)
+}
+export function verifiedDocument(markdown:unknown,hash:unknown) {
+  if(typeof markdown!=="string" || digest(markdown)!==hash)
     throw new ToolError("本机 SQLite 正文与指纹不符，请先检查备份。")
-  return row.markdown
+  return markdown
+}
+
+export function checkTopicRead(db:DatabaseSync,topic:string) {
+  const study=db.prepare("SELECT run FROM topics WHERE id=?").get(topic)
+  if(String(study?.run).startsWith("off:"))throw new ToolError("本次已关闭历史，无法回看旧笔记。")
+  return !!study
+}
+
+// A native reader must never upgrade the schema, create a library or flush pending mirrors.
+export function* topicDocuments(topic:string) {
+  for(const dir of [data,join(data,"notebooks"),home])
+    if(!check(dir,true))throw new ToolError("本机笔记库不存在。")
+  if(!check(file))throw new ToolError("本机笔记库不存在。")
+  for(const suffix of ["-journal","-wal","-shm"])check(file+suffix)
+  const db=new DatabaseSync(file,{readOnly:true})
+  try{
+    db.exec("PRAGMA busy_timeout=5000; PRAGMA trusted_schema=OFF; PRAGMA query_only=ON; BEGIN")
+    if(db.prepare("PRAGMA user_version").get()?.user_version!==12)
+      throw new ToolError("此版本不支持只读输出，请先核对本机库。")
+    if(!checkTopicRead(db,topic))throw new ToolError("当前笔记库中没有该题号。")
+    const rows=db.prepare("SELECT n.id,n.hash,d.markdown FROM notes n LEFT JOIN note_documents d ON n.id=d.id WHERE n.topic=? ORDER BY n.rowid")
+    for(const row of rows.iterate(topic))yield {id:String(row.id),body:verifiedDocument(row.markdown,row.hash)}
+  }finally{db.close()}
 }
 
 // Publish only committed rows. A crash before publication leaves pending=1.

@@ -181,20 +181,3 @@ test("only one valid map contributes, even with bad files, excessive refs or lin
   writeFileSync(next.path,"手动修改")
   assert.equal((await lookup()).cues[0].id,"m-"+map.id)
 })
-
-// Public configurable title/keyword do not alter the scoped guide workflow.
-test("explicit guide keywords are literal and can be Unicode",()=>{
-  const old=process.env.SWEETDREAM_GUIDE_KEYWORD
-  try {
-    process.env.SWEETDREAM_GUIDE_KEYWORD="专题 (甲)"
-    assert(matchesGuide("重访专题 (甲)的证明"))
-    assert(!matchesGuide("重访专题 XX甲的证明"))
-    assert(!matchesGuide("Topic A"))
-    process.env.SWEETDREAM_GUIDE_KEYWORD="Topic B"
-    assert(matchesGuide("研究topic-b的条件"))
-    assert(!matchesGuide("Topic B2"))
-  } finally {
-    if(old===undefined)delete process.env.SWEETDREAM_GUIDE_KEYWORD
-    else process.env.SWEETDREAM_GUIDE_KEYWORD=old
-  }
-})

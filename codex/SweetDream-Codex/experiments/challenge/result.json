@@ -1,0 +1,237 @@
+{
+  "switches": {
+    "seed": 20261226,
+    "trials": 1500,
+    "readings": 12,
+    "cells": [
+      {
+        "p": 0.1,
+        "law": "single",
+        "flags": {
+          "random": 69,
+          "information": 83,
+          "complement": 80
+        },
+        "identified": {
+          "random": 1267,
+          "information": 1403,
+          "complement": 815
+        },
+        "pairs": {
+          "first": 268,
+          "firstRepeated": 25,
+          "any": 1058,
+          "repeated": 76
+        }
+      },
+      {
+        "p": 0.1,
+        "law": "both",
+        "flags": {
+          "random": 703,
+          "information": 834,
+          "complement": 1120
+        },
+        "pairs": {
+          "first": 789,
+          "firstRepeated": 538,
+          "any": 1454,
+          "repeated": 1113
+        }
+      },
+      {
+        "p": 0.1,
+        "law": "either",
+        "flags": {
+          "random": 687,
+          "information": 842,
+          "complement": 1124
+        },
+        "pairs": {
+          "first": 789,
+          "firstRepeated": 538,
+          "any": 1454,
+          "repeated": 1113
+        }
+      },
+      {
+        "p": 0.25,
+        "law": "single",
+        "flags": {
+          "random": 243,
+          "information": 243,
+          "complement": 318
+        },
+        "identified": {
+          "random": 782,
+          "information": 878,
+          "complement": 572
+        },
+        "pairs": {
+          "first": 558,
+          "firstRepeated": 113,
+          "any": 1416,
+          "repeated": 297
+        }
+      },
+      {
+        "p": 0.25,
+        "law": "both",
+        "flags": {
+          "random": 452,
+          "information": 423,
+          "complement": 755
+        },
+        "pairs": {
+          "first": 769,
+          "firstRepeated": 324,
+          "any": 1478,
+          "repeated": 738
+        }
+      },
+      {
+        "p": 0.25,
+        "law": "either",
+        "flags": {
+          "random": 448,
+          "information": 418,
+          "complement": 774
+        },
+        "pairs": {
+          "first": 769,
+          "firstRepeated": 324,
+          "any": 1478,
+          "repeated": 738
+        }
+      }
+    ],
+    "majorityPassingInputs": 4096
+  },
+  "questions": {
+    "anomaly_check": "先核对定义、测量和实现。换独立样本或方法复测，什么结果能把噪声和真实反例分开？",
+    "anomaly_repeat": "多次记录偏离同一预期。数据和误差源独立吗？哪项新预测能区分原解释与替代解释？",
+    "alternative": "这条候选解释对未参与构造的例子有什么不同预测？",
+    "correction": "哪条前提受到了更正或反驳？先核对受影响的依赖及其适用条件。"
+  },
+  "replay": [
+    {
+      "name": "transient",
+      "pairs": [
+        "00",
+        "10"
+      ],
+      "signals": [
+        "anomaly_check",
+        "open"
+      ]
+    },
+    {
+      "name": "both",
+      "pairs": [
+        "00",
+        "00"
+      ],
+      "signals": [
+        "anomaly_check",
+        "anomaly_repeat"
+      ]
+    },
+    {
+      "name": "persistentFault",
+      "pairs": [
+        "00",
+        "00"
+      ],
+      "signals": [
+        "anomaly_check",
+        "anomaly_repeat"
+      ]
+    },
+    {
+      "name": "either",
+      "pairs": [
+        "11",
+        "11"
+      ],
+      "signals": [
+        "anomaly_check",
+        "anomaly_repeat"
+      ]
+    }
+  ],
+  "holdout": {
+    "train": 25,
+    "heldOut": 24,
+    "results": [
+      {
+        "name": "A",
+        "signals": [
+          "open",
+          "open"
+        ],
+        "formula": "x",
+        "tried": 0,
+        "baseline": 24,
+        "correct": 24,
+        "counterexample": null
+      },
+      {
+        "name": "B",
+        "signals": [
+          "anomaly_check",
+          "anomaly_repeat",
+          "alternative"
+        ],
+        "formula": "x+((x*x)-(z*z))",
+        "tried": 448,
+        "baseline": 4,
+        "correct": 24,
+        "counterexample": null
+      },
+      {
+        "name": "C",
+        "signals": [
+          "anomaly_check",
+          "anomaly_repeat",
+          "alternative"
+        ],
+        "formula": "x+((1+z)*(z-x))",
+        "tried": 424,
+        "baseline": 4,
+        "correct": 24,
+        "counterexample": null
+      },
+      {
+        "name": "D",
+        "signals": [
+          "anomaly_check",
+          "anomaly_repeat",
+          "alternative",
+          "correction"
+        ],
+        "formula": "x+((x*x)-(z*z))",
+        "tried": 448,
+        "baseline": 0,
+        "correct": 10,
+        "counterexample": [
+          -3,
+          -3,
+          -3,
+          -2
+        ]
+      },
+      {
+        "name": "E",
+        "signals": [
+          "anomaly_check",
+          "anomaly_repeat"
+        ],
+        "formula": null,
+        "tried": 490,
+        "baseline": 2,
+        "correct": null,
+        "counterexample": null
+      }
+    ]
+  }
+}

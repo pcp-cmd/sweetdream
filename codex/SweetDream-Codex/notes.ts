@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs"
 import { isAbsolute, join } from "node:path"
 import { randomUUID } from "node:crypto"
 import type { DatabaseSync } from "node:sqlite"
-import { check, digest, dirs, gapLocations, filename, storedDocument } from "./project.ts"
+import { check, digest, dirs, gapLocations, filename, storedDocument, topicDocuments } from "./project.ts"
+import { uuid } from "./wire.mjs"
 export { filename } from "./project.ts"
 import { original } from "./legacy.ts"
 import { guideTitle, matchesGuide } from "./guide.mjs"
@@ -63,14 +64,35 @@ function singleLine(value:unknown) {
   return clean(value)
 }
 const header = "<!-- SweetDream ", separator = " -->\n\n"
-function accessible(db:DatabaseSync,topic:string,target:unknown,scope:ReadScope) {
+// Expose only original lines, in insertion order. The caller chooses how and what to search.
+export function* topicLines(args:string[]) {
+  const [topic]=args
+  if(args.length!==1 || !uuid.test(topic))throw new ToolError("请在 --notes 后仅提供一个本机题号。")
+  // Batch stdout writes, keeping each logical line intact even when it exceeds the buffer.
+  let chunk=""
+  for(const {id,body} of topicDocuments(topic)){
+    const end=body.indexOf(separator)
+    const meta=body.startsWith(header)&&end>=0?JSON.parse(body.slice(header.length,end)):null
+    if(!id.startsWith("m-")||!uuid.test(id.slice(2))||meta?.id!==id||meta.topic!==topic)
+      throw new ToolError("笔记编号或课题与正文不符。")
+    const text=clean(body.slice(end+separator.length))
+    let number=0
+    for(const line of text.split(/\r\n?|\n/)){
+      chunk+=id+"\t"+(++number)+"\t"+line+"\n"
+      if(chunk.length>=16384){yield chunk;chunk=""}
+    }
+  }
+  if(chunk)yield chunk
+}
+export function accessible(db:DatabaseSync,topic:string,target:unknown,scope:ReadScope) {
   if (scope==="project" || topic===target) return true
   if (scope!=="guide" || typeof target!=="string") return false
   const study = db.prepare("SELECT question FROM topics WHERE id=?").get(topic)
   return matchesGuide(study?.question) && !!db.prepare("SELECT 1 FROM topics WHERE id=? AND question=?").get(target,guideTitle)
 }
 export function save(db:DatabaseSync,topic:string,text:string,refs:string[]=[],sources:string[]=[],cue?:string,
-                     imported?:{id:string,created:number}, links:ReadScope="project") {
+                     imported?:{id:string,created:number}, links:ReadScope="project",research?:Record<string,unknown>,
+                     afterCheckpoint?:number) {
   for (const ref of refs) {
     const row = db.prepare("SELECT topic FROM notes WHERE id=?").get(ref)
     if (!(row ? accessible(db,topic,row.topic,links) : original(topic,ref,links)))
@@ -79,7 +101,7 @@ export function save(db:DatabaseSync,topic:string,text:string,refs:string[]=[],s
   const provenance = sources.map(s=>reference(db,s))
   const id = imported?.id ?? "m-"+randomUUID(), created = imported?.created ?? Date.now()
   const meta = {id,topic,created:new Date(created).toISOString(),refs,sources:provenance,
-    cue:cue===undefined ? undefined : singleLine(cue)}
+    cue:cue===undefined ? undefined : singleLine(cue),research,afterCheckpoint}
   const body = header+JSON.stringify(meta).replaceAll("--","\\u002d\\u002d")+separator+clean(text)
   const path = filename(id)
   if(check(path) && (!imported || digest(readFileSync(path))!==digest(body)))
@@ -100,7 +122,7 @@ function excerpt(text:string) {
   }
   if(header)return Array.from(header).slice(0,96).join("")
 }
-export function noteHint(db:DatabaseSync,topic:string,id:string,explicit=false):Hint|undefined {
+export function noteHint(db:DatabaseSync,topic:string,id:string,explicit=false,metadata?:(meta:any)=>void):Hint|undefined {
   try {
     const row = db.prepare("SELECT hash,sources,refs FROM notes WHERE id=? AND topic=?").get(id,topic)
     if (!row || typeof row.sources!=="string") return
@@ -121,6 +143,7 @@ export function noteHint(db:DatabaseSync,topic:string,id:string,explicit=false):
     }
     clean(topic)
     const text = clean(body.slice(end+separator.length))
+    metadata?.(meta)
     if (meta.cue!==undefined) return {hint:singleLine(meta.cue),kind:"cue",untrusted:true}
     const hint = excerpt(text)
     if (hint) return {hint:singleLine(hint),kind:"excerpt",untrusted:true}
@@ -137,6 +160,8 @@ export function read(db:DatabaseSync|undefined,topic:string,id:string,scope:Read
   }
   const path = filename(id)
   const body = storedDocument(db,id,row.hash)
+  const end=body.indexOf(separator)
+  const info=body.startsWith(header)&&end>=0 ? JSON.parse(body.slice(header.length,end)) : {}
   const sources = JSON.parse(String(row.sources)).map((key:string)=>{
     const source = reference(db,key)
     return {...source,version:version(source)}
@@ -144,6 +169,7 @@ export function read(db:DatabaseSync|undefined,topic:string,id:string,scope:Read
   const present=check(path)
   const edited=present && digest(readFileSync(path))!==row.hash
   return {id,topic:row.topic,path,edited,text:body.slice(body.indexOf("\n\n")+2),
+    ...(info.research?{research:info.research,untrusted:true}:{}),
     ...(!present?{mirrorMissing:true}:edited?{mirrorWarning:"Markdown 副本已另改，返回 SQLite 原文，手改内容保留在 path。"}:{}),
     refs:JSON.parse(String(row.refs)),sources}
 }

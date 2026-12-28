@@ -1,0 +1,73 @@
+{
+  "node": "22.23.4",
+  "platform": "win32",
+  "synthetic": true,
+  "verified": true,
+  "mirrors": {
+    "missing": 0,
+    "edited": 0,
+    "pending": 0
+  },
+  "results": [
+    {
+      "size": 100,
+      "keys": 398,
+      "hit": 7,
+      "wrongContext": 0,
+      "trials": 7,
+      "medianMs": {
+        "resume": 18.2,
+        "preview": 13.2,
+        "differentContext": 8.4,
+        "overview": 11.6
+      },
+      "databaseBytes": 311296,
+      "buildMs": 73.8
+    },
+    {
+      "size": 1000,
+      "keys": 3998,
+      "hit": 7,
+      "wrongContext": 0,
+      "trials": 7,
+      "medianMs": {
+        "resume": 18.4,
+        "preview": 15.9,
+        "differentContext": 12,
+        "overview": 13.5
+      },
+      "databaseBytes": 2060288,
+      "buildMs": 1067.3
+    },
+    {
+      "size": 10000,
+      "keys": 39998,
+      "hit": 7,
+      "wrongContext": 0,
+      "trials": 7,
+      "medianMs": {
+        "resume": 16.1,
+        "preview": 9.1,
+        "differentContext": 8.7,
+        "overview": 9.8
+      },
+      "databaseBytes": 19783680,
+      "buildMs": 9590.2
+    },
+    {
+      "size": 100000,
+      "keys": 399998,
+      "hit": 7,
+      "wrongContext": 0,
+      "trials": 7,
+      "medianMs": {
+        "resume": 52.2,
+        "preview": 41.6,
+        "differentContext": 61.7,
+        "overview": 44.4
+      },
+      "databaseBytes": 197554176,
+      "buildMs": 96867.3
+    }
+  ]
+}

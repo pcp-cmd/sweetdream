@@ -8,8 +8,6 @@ import {tmpdir} from "node:os"
 import {join, resolve, dirname} from "node:path"
 
 const root=resolve(import.meta.dirname,"../..")
-const optional=join(root,"SweetDream-Codex","node_modules","@obelisk-apps","cli","package.json")
-const skip=existsSync(optional)?false:"optional AGPL organizer not installed"
 const flags=["--experimental-strip-types","--disable-warning=ExperimentalWarning"]
 function fixture(t) {
   const temp=mkdtempSync(join(tmpdir(),"sd-organize-"))
@@ -44,7 +42,7 @@ function fixture(t) {
   return {env,prepare,call,run,session,line,question,answer,id,data,other}
 }
 
-test("real Obelisk outputs ordinary files, preserves context, restricts scope and never writes research notes",{skip},t=>{
+test("real Obelisk outputs ordinary files, preserves context, restricts scope and never writes research notes",t=>{
   const {env,session,question,answer,line,prepare,id,data,other}=fixture(t)
   const old=randomUUID()
   const tool=(name,key,output)=>line("response_item",{type:"function_call",name,call_id:key,arguments:"PRIVATE_ARGUMENT"})+
@@ -86,7 +84,7 @@ test("real Obelisk outputs ordinary files, preserves context, restricts scope an
   assert(!existsSync(env.OBELISK_HOME))
 })
 
-test("only explicitly configured extra projects can appear, with separate caches",{skip},t=>{
+test("only explicitly configured extra projects can appear, with separate caches",t=>{
   const {env,session,question,prepare,other}=fixture(t)
   session(other,question("OLD_PROJECT"))
   const local=prepare()
@@ -101,7 +99,7 @@ test("only explicitly configured extra projects can appear, with separate caches
   assert.equal(prepare([],1).ok,false)
 })
 
-test("an output appended after an earlier refresh keeps its tool association",{skip},t=>{
+test("an output appended after an earlier refresh keeps its tool association",t=>{
   const {session,prepare,line}=fixture(t)
   const file=session(root,line("response_item",{type:"function_call",name:"calc",call_id:"z",arguments:"{}"})+
     line("response_item",{type:"function_call",name:"dream_start",call_id:"no",arguments:"{}"}))
@@ -117,7 +115,7 @@ test("an output appended after an earlier refresh keeps its tool association",{s
   finally {db.close()}
 })
 
-test("organizer has no query input and cannot change research checkpoints or notes",{skip},t=>{
+test("organizer has no query input and cannot change research checkpoints or notes",t=>{
   const {env,prepare,call,data,session,answer}=fixture(t)
   session(root,answer("普通记录"))
   const {run,goal}=call("start")

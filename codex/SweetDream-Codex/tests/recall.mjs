@@ -174,3 +174,15 @@ test("scope and note locators survive CLI restarts without exposing a writing cr
   invoke("memory",{run:limited.run,id:f.id},false)
   assert.deepEqual(invoke("note",{run:limited.run,text:"独立记录"}).cues,[])
 })
+
+test("alias notes and backlinks stay in the current topic",async()=>{
+  const {run,goal}=await call("start")
+  const old=await call("note",{run,text:"Family 198",cue:"original"})
+  const link=await call("note",{run,text:"OpenAI198",cue:"alias",refs:[old.id]})
+  for(const query of ["missing openai198",old.id,"alias"]){
+    const page=await call("memory",{topic:goal.id,view:"index",query})
+    assert.deepEqual(page.items.map(i=>i.id),[link.id])
+  }
+  const other=await call("start")
+  assert.deepEqual((await call("memory",{run:other.run,view:"index",query:"openai198"})).items,[])
+})

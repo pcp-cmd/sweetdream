@@ -181,8 +181,9 @@ def scan(spec):
                     check(doc['corpus']['last']+1==seq and doc['corpus']['root']==label,'语料段落不连续')
                     doc['corpus']['last']=seq
         inputs[label]={'sha256':h.hexdigest(),'chunks':seq,'files':len(known)}
+    positions={r:i for i,r in enumerate(roots)}
     for item in objs.values():
-        item['where'].sort(key=lambda e:('member' in e,list(roots).index(e['root']),e['path']))
+        item['where'].sort(key=lambda e:('member' in e,positions[e['root']],e['path']))
     sizes.update(collections.Counter(k[0] for k in paths))
     return objs,roots,defects,inputs,sizes
 
@@ -249,10 +250,15 @@ def generate(dst,objs,roots,defects,inputs,sizes,edition):
     maps.mkdir()
     book={}
     blocks=[]
-    for n,root in enumerate(roots,1):
+    buckets={root:([],[]) for root in roots}
+    for obj in objs.values():
+        first,*copies=obj['where']
+        buckets[first['root']][0].append(obj)
+        for loc in copies:buckets[loc['root']][1].append((obj,loc))
+    for n,(root,(picks,aliases)) in enumerate(buckets.items(),1):
         name=f'{n:02d}-{root}'
-        picks=sorted((o for o in objs.values() if o['where'][0]['root']==root),key=lambda o:o['where'][0]['path'])
-        aliases=sorted(((o,c) for o in objs.values() for c in o['where'][1:] if c['root']==root),key=lambda pair:pair[1]['path'])
+        picks.sort(key=lambda o:o['where'][0]['path'])
+        aliases.sort(key=lambda pair:pair[1]['path'])
         for j,o in enumerate(picks):book[o['sha256']]=f'{name}-{j//60+1:03d}.md'
         blocks.append((name,root,picks,aliases))
     for name,root,picks,aliases in blocks:
@@ -280,6 +286,20 @@ def generate(dst,objs,roots,defects,inputs,sizes,edition):
     write(dst/'校验.json',pack(rendered(dst))+'\n')
     return stats
 
+def published(live):
+    return json.loads(regular(clean_dir(live)/'统计.json').read_text('utf8')) if live.exists() else {}
+def edition_id(spec,objs,defects,inputs):
+    return sha(pack([VERSION,RENDER,spec,objs,defects,inputs]).encode())
+def build_stage(folder,objs,roots,defects,inputs,sizes,edition):
+    stage=folder/('incoming-'+uuid.uuid4().hex)
+    stage.mkdir()
+    generate(stage,objs,roots,defects,inputs,sizes,edition)
+    check(sum(1 for _ in lines(stage/'位置.jsonl'))==len(objs))
+    for name,num in [('条目',len(objs)),('同版',sum(sizes.values())-len(objs))]:
+        check(sum(1 for p in (stage/name).glob('*.md') for s in p.read_text('utf8').splitlines() if s.startswith('- ['))==num)
+    check(intact(stage),'目录页校验未通过')
+    return stage
+
 @contextmanager
 def lock(path):
     with path.open('x',encoding='ascii') as f:f.write(str(os.getpid()))
@@ -298,6 +318,8 @@ def run(data,operation,source=None,changes=None):
     if live.exists():clean_dir(live)
     elif operation=='check':raise ValueError('本机尚无已建目录')
     if folder.exists():clean_dir(folder)
+    # Capture before reading the previous captions, not after the slow source scan.
+    current=published(live)
     prior={}
     if live.exists():
         for entry in lines(live/'位置.jsonl'):
@@ -340,25 +362,25 @@ def run(data,operation,source=None,changes=None):
             check(key not in seen or item['summary']==target['summary'],'转引句子应与原件概括相同')
             item['summary']=target['summary']
     pending=sum(o['method']=='待概括' for o in objs.values())
-    edition=sha(pack([VERSION,RENDER,spec,objs,defects,inputs]).encode())
+    edition=edition_id(spec,objs,defects,inputs)
     info={'version':VERSION,'edition':edition,'locations':sum(sizes.values()),'unique':len(objs),'unresolved':len(defects),'pending':pending,
           'new':len(objs.keys()-prior.keys()),'removed':len(prior.keys()-objs.keys()),'edited':edited}
-    current=json.loads(regular(live/'统计.json').read_text('utf8')) if live.exists() else {}
     same=current.get('id')==edition and prior==objs and (live/'_index.md').is_file() and intact(live)
-    if operation=='check' or same:return {**info,'current':same}
+    if operation=='check' or same:
+        # A second builder may have published new captions during scan().
+        if same:
+            unchanged=published(live)==current and json.loads(regular(cfg).read_text('utf-8-sig'))==spec
+            check(unchanged or operation=='check','目录已被另一进程更新')
+            same=unchanged
+        return {**info,'current':same}
     # Keep previous editions. Write the new edition outside the active search folder, then switch.
     clean_dir(folder,True)
     with lock(folder/'building.lock'):
-        check(not live.exists() or json.loads(regular(live/'统计.json').read_text('utf8'))==current,'目录已被另一进程更新')
-        if not (folder/'sources.json').exists():write(folder/'sources.json',pack(spec)+'\n')
+        check(published(live)==current,'目录已被另一进程更新')
+        if (folder/'sources.json').exists():check(json.loads(regular(folder/'sources.json').read_text('utf-8-sig'))==spec,'来源已变化')
+        else:write(folder/'sources.json',pack(spec)+'\n')
         suffix=time.strftime('%Y%m%d-%H%M%S')+'-'+uuid.uuid4().hex[:8]
-        stage=folder/('incoming-'+suffix)
-        stage.mkdir()
-        generate(stage,objs,roots,defects,inputs,sizes,edition)
-        check(sum(1 for _ in lines(stage/'位置.jsonl'))==len(objs))
-        check(sum(1 for p in (stage/'条目').glob('*.md') for s in p.read_text('utf8').splitlines() if s.startswith('- ['))==len(objs))
-        check(sum(1 for p in (stage/'同版').glob('*.md') for s in p.read_text('utf8').splitlines() if s.startswith('- ['))==sum(sizes.values())-len(objs))
-        check(intact(stage),'目录页校验未通过')
+        stage=build_stage(folder,objs,roots,defects,inputs,sizes,edition)
         archive=folder/('previous-'+suffix)
         if live.exists():live.rename(archive)
         try:stage.rename(live)

@@ -7,7 +7,7 @@ import * as zlib from "node:zlib"
 import {isAbsolute, join, resolve} from "node:path"
 import {DatabaseSync} from "node:sqlite"
 import {check, digest, project, storage} from "./project.ts"
-import {clean} from "./notes.ts"
+import {unsafeText} from "./wire.mjs"
 
 const env=process.env
 function canonical(p) {
@@ -17,10 +17,7 @@ function canonical(p) {
   if (s.startsWith("\\\\?\\unc\\")) return "\\\\"+s.slice(8)
   return s.startsWith("\\\\?\\") ? s.slice(4) : s
 }
-function safe(text) {
-  if (typeof text!=="string" || /\b(?:ticket|run)\b[\s"\\]*[:=][\s"\\]*[\da-f-]{32,}/i.test(text)) return false
-  try { clean(text); return true } catch { return false }
-}
+const safe=text=>typeof text==="string" && !!text.trim() && !unsafeText(text,true)
 function cache(roots) {
   const data=resolve(env.SWEETDREAM_DATA_DIR||join(project,".sweetdream-local"))
   const base=join(data,"organized")

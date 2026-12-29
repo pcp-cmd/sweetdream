@@ -10,9 +10,12 @@ const cap=(items,n)=>items.slice(0,n)
 const direct=(id,cue,r,refs=[],afterCheckpoint)=>({id,cue,r,refs,afterCheckpoint})
 const housekeeping=(r,refs)=>!refs?.length&&Object.keys(r??{}).every(k=>k==="minutes"||k==="action")
 const usage={helped:0,unhelpful:0,checkedOnly:0}
+// Only for optional review fields. Empty labels are not signals. Keep zeroes
+// and false values in the nested statistics, including negative observations.
+const signals=fields=>Object.fromEntries(Object.entries(fields).filter(([,value])=>value))
 function preferred(order,prior){
   if(!prior)return true
-  const i=order.findIndex((key,j)=>key!==prior[j])
+  const i=order.findIndex((v,j)=>v!==prior[j])
   return i>=0&&order[i]>prior[i]
 }
 
@@ -62,13 +65,13 @@ function snapshot(db,topic,live){
     if(flags.has(id))return flags.get(id)
     const queue=[id],visited=new Set()
     // Hidden corrections must not silently rehabilitate earlier statements.
+    const remember=flag=>{flags.set(id,flag);return flag}
     for(let i=0;i<queue.length;i++){
       const key=queue[i]
       if(visited.has(key))continue
       if(visited.size>=20){
         limited=true
-        flags.set(id,{id,kind:"incomplete"})
-        return flags.get(id)
+        return remember({id,kind:"incomplete"})
       }
       visited.add(key)
       for(const kind of cautions){
@@ -76,16 +79,13 @@ function snapshot(db,topic,live){
         if(rows.length){
           const by=get(rows[0])
           const edge=by?.r?.links?.find(e=>e.kind===kind&&e.id===key)
-          const flag={id,kind,...(id===key?{}:{through:key}),
-            ...(edge?{by:by.id,...(edge.when?{when:edge.when}:{})}:{unavailable:true})}
-          flags.set(id,flag)
-          return flag
+          return remember({id,kind,...(id===key?{}:{through:key}),
+            ...(edge?{by:by.id,...(edge.when?{when:edge.when}:{})}:{unavailable:true})})
         }
       }
       const x=get(key)
       if(!x){
-        flags.set(id,{id,kind:"incomplete"})
-        return flags.get(id)
+        return remember({id,kind:"incomplete"})
       }
       for(const edge of x.r?.links??[])if(edge.kind==="depends")queue.push(edge.id)
     }
@@ -193,14 +193,17 @@ function snapshot(db,topic,live){
   return {get,keys,list,caution,citation,feedback,repeatedMiss,pending,topic,available,get limited(){return limited}}
 }
 
+function warnings(s,id){
+  return signals({reviewNeeded:s.caution(id),citationCheck:s.citation(id)})
+}
+
 export function related(db,topic,id){
   if(!keyed(db))return {}
-  const s=snapshot(db,topic),warning=s.caution(id),check=s.citation(id),usageExamples=[]
-  const feedback=s.feedback(id,undefined,usageExamples)
-  return {...(warning?{reviewNeeded:warning}:{}),
-    ...(check?{citationCheck:check}:{}),
-    ...(usageExamples.length?{usageSample:feedback,usageExamples,untrusted:true}:{}),
-    ...(s.limited?{limited:true}:{})}
+  const s=snapshot(db,topic),result=warnings(s,id),usageExamples=[]
+  const usageSample=s.feedback(id,undefined,usageExamples)
+  if(usageExamples.length)Object.assign(result,{usageSample,usageExamples,untrusted:true})
+  if(s.limited)result.limited=true
+  return result
 }
 // Annotate only the visible page. The full ID directory can be much larger
 // than its twelve displayed descriptions.
@@ -209,10 +212,7 @@ export function markWarnings(db,topic,items){
   const s=snapshot(db,topic)
   for(const item of items){
     if(!item.hint||item.library||!item.id)continue
-    const flag=s.caution(item.id)
-    if(flag)item.reviewNeeded=flag
-    const check=s.citation(item.id)
-    if(check)item.citationCheck=check
+    Object.assign(item,warnings(s,item.id))
   }
   return items
 }
@@ -588,28 +588,18 @@ export function suggest(db,topic,scope,base,{event,focus,refs,id,lastNote,detail
     const uses=["helped","unhelpful"].map(kind=>examples.find(e=>e.kind===kind)).filter(Boolean)
     if(uses.length)comparison.usageExamples=uses
   }
-  let review=prompt||details||retry||carried?{
-    ...(prompt?{action:prompt.action,signal:prompt.signal,question:prompt.question}:{}),
-    ...(origin?.id?{from:origin.id}:{}),
-    ...(carried?{carried:true}:{}),
-    ...(returning&&!warning&&origin?.r?.blocker&&origin.r.blocker!==retry?.blocker?{blocker:origin.r.blocker}:{}),
-    ...(pair?{parallel:pair}:{}),
-    ...(check?{citationCheck:check}:{}),
-    ...(overview.length?{routes:overview}:{}),
-    ...(priority.length?{related:cap(priority,6)}:{}),
-    ...(info.shared?{shared:info.shared}:{}),
-    ...(info.contrast?{contrast:info.contrast}:{}),
-    ...(origin?.r?.nextTest&&!warning?{nextTest:origin.r.nextTest}:{}),
-    ...(origin?.r?.alternative&&!warning?{alternative:origin.r.alternative}:{}),
-    ...(common?{common}:{}),
-    ...(match&&prompt?.signal==="legacy_match"?{legacy:match}:{}),
-    ...(warning?{reviewNeeded:warning}:{}),
-    ...(comparison?{comparison}:{}),
-    ...(retry?{revisit:retry}:{}),
-    ...(details?{sample:sample(s,recent)}:{}),
-    ...(s.limited||hidden?{limited:true}:{}),
-    optional:true,untrusted:true
-  }:undefined
+  const summary=origin?.r
+  let review=prompt||details||retry||carried?signals({
+    action:prompt?.action,signal:prompt?.signal,question:prompt?.question,
+    from:origin?.id,carried:!!carried,
+    blocker:returning&&!warning&&summary?.blocker!==retry?.blocker&&summary?.blocker,
+    parallel:pair,citationCheck:check,routes:overview.length&&overview,
+    related:priority.length&&cap(priority,6),shared:info.shared,contrast:info.contrast,
+    nextTest:!warning&&summary?.nextTest,alternative:!warning&&summary?.alternative,
+    common,legacy:prompt?.signal==="legacy_match"&&match,reviewNeeded:warning,
+    comparison,revisit:retry,sample:details&&sample(s,recent),
+    limited:!!(s.limited||hidden),optional:true,untrusted:true
+  }):undefined
   if(resume&&selected.length&&!review)review={signal:"recall",optional:true,untrusted:true,
     ...(s.limited||hidden?{limited:true}:{}),question:"有哪条旧经验值得回看？"}
   if(returning&&review&&!prompt&&origin?.refs?.length&&!origin.r&&origin.id===lastNote){

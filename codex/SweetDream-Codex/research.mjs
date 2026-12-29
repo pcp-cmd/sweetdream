@@ -77,8 +77,7 @@ function createIndex(db){
   db.exec(`CREATE TABLE IF NOT EXISTS research_keys(
     topic TEXT NOT NULL REFERENCES topics(id),axis TEXT NOT NULL,value TEXT NOT NULL,
     context TEXT NOT NULL,created INTEGER NOT NULL,note TEXT NOT NULL REFERENCES notes(id),PRIMARY KEY(note,axis,value));
-    CREATE INDEX IF NOT EXISTS research_lookup ON research_keys(topic,axis,value,context,created);
-    CREATE INDEX IF NOT EXISTS notes_chronology ON notes(topic,created);`)
+    CREATE INDEX IF NOT EXISTS research_lookup ON research_keys(topic,axis,value,context,created);`)
 }
 function keys(r){
   const out=[["recent",""]]

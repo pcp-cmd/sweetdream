@@ -45,26 +45,29 @@ function goal(db:DatabaseSync,id:string) {
   return db.prepare(fields+" WHERE id=?").get(id)
 }
 function status(id?:string) {
-  const rows = transaction(false,db=>db.prepare(fields).all()) ?? []
-  const studies = new Map(rows.map(row=>[row.id,row]))
+  const rows = transaction(false,db=>id ? db.prepare(fields+" WHERE id=?").all(id) : db.prepare(fields).all(),"status") ?? []
   let warning
   try {
-    for (const old of previous()) {
-      const row = studies.get(old.id)
-      if (!row) studies.set(old.id,old)
-      else Object.assign(row,{legacyNotes:old.notes,legacyLastNote:old.lastNote})
+    const older=new Map(previous(id).map(row=>[row.id,row]))
+    if(older.size){
+      for(const row of rows){
+        const old=older.get(row.id)
+        if(old)Object.assign(row,{legacyNotes:old.notes,legacyLastNote:old.lastNote})
+        older.delete(row.id)
+      }
+      for(const old of older.values())rows.push(old)
     }
   } catch { warning = "旧库无法读取，原文件保留。请检查路径与格式。" }
-  if (!id) return {storage,memories,warning,studies:[...studies.values()].sort((a,b)=>Number(b.updated)-Number(a.updated))}
-  const row = studies.get(id)
+  if (!id) return {storage,memories,warning,studies:rows.sort((a,b)=>Number(b.updated)-Number(a.updated))}
+  const row = rows[0]
   if (!row) throw new ToolError(warning || "题号不存在。")
   return {...row,warning}
 }
 function start(db:DatabaseSync,a:Args) {
   const id = a.resume || randomUUID()
   if (a.resume) {
-    if (!goal(db,id)) {
-      const old = previous().find(row=>row.id===id)
+    if (!db.prepare("SELECT 1 FROM topics WHERE id=?").get(id)) {
+      const old = previous(id)[0]
       if (!old) throw new ToolError("题号不存在。")
       db.prepare("INSERT INTO topics(id,question,checkpoint,updated) VALUES(?,?,?,?)").run(id,old.question,old.checkpoint,old.updated)
     }
@@ -79,9 +82,11 @@ function start(db:DatabaseSync,a:Args) {
   return {run,goal:info,memories,dirs:visible?{...dirs,catalog}:dirs,...advice}
 }
 
-function memory(db:DatabaseSync|undefined,topic:string,id?:string,scope:History="topic",view?:Args["view"],cursor=0,query?:string,range:Args["range"]="both",focus?:Args["focus"]) {
+function memory(db:DatabaseSync|undefined,topic:string,a:Args,scope:History="topic") {
+  const {id,view,cursor=0,query,focus}=a
+  const range=scope==="topic" && a.run && !a.run.startsWith("sd8_e") ? "memory" : a.range??"both"
   if (scope==="off") throw new ToolError("本次已关闭历史，无法回看旧笔记。")
-  const info = (db && goal(db,topic)) || previous().find(row=>row.id===topic)
+  const info = (db && goal(db,topic)) || previous(topic)[0]
   if (!info) throw new ToolError("题号不存在。")
   if (view==="index"){
     const page=db?catalogPage(db,topic,cursor,query,range):{items:[],next:null,untrusted:true}
@@ -125,8 +130,8 @@ export async function execute(name:string,input:Record<string,unknown>,signal:Ab
     if (!!a.run===!!a.topic) throw new ToolError("请提供 run 或 topic 其中一项。")
     if (a.topic) return transaction(false,db=>{
       checkTopicRead(db,a.topic!)
-      return memory(db,a.topic!,a.id,"topic",a.view,a.cursor,a.query,a.range,a.focus)
-    }) ?? memory(undefined,a.topic,a.id,"topic",a.view,a.cursor,a.query,a.range,a.focus)
+      return memory(db,a.topic!,a)
+    },"read") ?? memory(undefined,a.topic,a)
   }
   if (name==="dream_stop" && !!a.run===!!a.id) throw new ToolError("请提供 run 或题号其中一项。")
   if (name==="dream_note" && !a.text && (!a.checkpoint || a.refs?.length || a.sources?.length || a.cue || a.research))
@@ -156,7 +161,7 @@ export async function execute(name:string,input:Record<string,unknown>,signal:Ab
       const prior=db.prepare("SELECT topic FROM notes WHERE id=?").get(edge.id)
       if(!prior||scope==="off"||!accessible(db,topic,prior.topic,scope))throw new ToolError("找不到该笔记或本题资料。")
     }
-    if (name==="dream_memory") return memory(db,topic,a.id,scope,a.view,a.cursor,a.query,scope==="topic" && !a.run?.startsWith("sd8_e") ? "memory" : a.range,a.focus)
+    if (name==="dream_memory") return memory(db,topic,a,scope)
     if (name==="dream_verify") return verify(db,a.scope!,a.path!,a.quote!)
     if(name==="dream_manuscript"){
       if(scope==="off")throw new ToolError("已关闭历史，本轮不接触资料库。")
@@ -180,7 +185,7 @@ export async function execute(name:string,input:Record<string,unknown>,signal:Ab
     if(a.research)indexResearch(db,id,a.research)
     const advice=prior===undefined?{cues:[]}:suggest(db,topic,scope,prior,{event:a.research,id,refs})
     return {...saved,...(a.text&&!a.cue?{summaryPending:true}:{}),...advice}
-  })
+  },name==="dream_memory"?"read":"write")
   if (!result) throw new ToolError("找不到课题，请先开题或按题号恢复。")
   // Local delivery remains tied to the same intentional saves. No remote work.
   const archive=archiveTopic?handleQueue(archiveTopic,opening):undefined

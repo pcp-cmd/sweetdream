@@ -10,7 +10,6 @@ function indexed(rows) {
 }
 async function scan(call){
   const studies=[],notes=[],captions=[]
-  let captionSupport=true
   let cursor=0
   do{
     const page=await call({op:"inventory",cursor})
@@ -20,15 +19,14 @@ async function scan(call){
       must(uuid.test(n.id)&&uuid.test(n.study)&&/^[0-9a-f]{64}$/.test(n.hash))
       notes.push({id:n.id,study:n.study,created:n.created,hash:n.hash})
     }
-    if(page.catalog!==1)captionSupport=false
-    else captions.push(...page.captions.map(captionRow))
-    must(page.next===null||Number.isSafeInteger(page.next)&&page.next>cursor)
-    cursor=page.next
+    must(page.catalog===1 && Array.isArray(page.captions),"当前历史来源无法导出概括，未继续。")
+    captions.push(...page.captions.map(captionRow))
+    cursor=nextCursor(page,cursor)
   }while(cursor!==null)
   indexed(studies);indexed(captions)
   const by=indexed(notes)
   must(captions.every(c=>by.get(c.id)?.hash===c.hash))
-  return {studies,notes,captions,captionSupport}
+  return {studies,notes,captions}
 }
 function* pages(rows,n=8) {
   for(let i=0;i<rows.length;i+=n)yield rows.slice(i,i+n)
@@ -41,7 +39,7 @@ function historyRow(raw,studies){
   must(entry&&Number.isSafeInteger(raw.at)&&raw.at>0&&raw.at<=entry.checkpointAt,"无效的历史断点或时间。")
   return {study:entry.id,at:raw.at,body:safe(raw.body)}
 }
-function timePage(page,cursor){
+function nextCursor(page,cursor){
   must(page.next===null || Number.isSafeInteger(page.next)&&page.next>cursor,"历史分页不完整。")
   return page.next
 }
@@ -57,7 +55,6 @@ export async function capture(endpoint,library,history,signal){
     return r
   }
   const remote=await scan(rpc)
-  must(remote.captionSupport,"当前历史来源无法导出概括，未继续。")
   const notes=[],checkpoints=[]
   for(const batch of pages(remote.notes)){
     const p=await rpc({op:"pull",ids:batch.map(n=>n.id)})
@@ -82,7 +79,7 @@ export async function capture(endpoint,library,history,signal){
         record(c,["at","body"])
         checkpoints.push({study:t.id,at:c.at,body:c.body})
       }
-      cursor=timePage(page,cursor)
+      cursor=nextCursor(page,cursor)
     }while(cursor!==null)
   }
   must(JSON.stringify(await scan(rpc))===JSON.stringify(remote),"导出过程中云端发生变更，请重新导出。")

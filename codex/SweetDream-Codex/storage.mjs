@@ -2,7 +2,7 @@
 import {backup as sqliteBackup,DatabaseSync} from "node:sqlite"
 import {constants,copyFileSync,existsSync,mkdirSync,mkdtempSync,readFileSync,renameSync,rmSync,statSync,writeFileSync} from "node:fs"
 import {dirname,join,resolve} from "node:path"
-import {file,home,memories,filename,check,configure,digest,publishDocuments,transaction} from "./project.ts"
+import {file,home,memories,filename,check,configure,openRead,digest,publishDocuments,transaction} from "./project.ts"
 import {documentRow,localNote,ordered} from "./library.mjs"
 import {original} from "./legacy.ts"
 import {captionRow,must,Rejected} from "./wire.mjs"
@@ -44,27 +44,21 @@ export function audit(db,root,rebuild=false){
   }
   for(const s of db.prepare("SELECT * FROM sources").iterate()){
     must(/^s-[a-f0-9]{64}$/.test(s.id)&&/^[a-f0-9]{64}$/.test(s.hash)&&["gap","math"].includes(s.scope)
-      &&s.first>=1&&s.last>=s.first&&/\.md$/i.test(s.path)&&!s.path.split(/[\\/]/).some(p=>!p||/[:\0]|[. ]$/.test(p)),
+      &&Number.isSafeInteger(s.first)&&Number.isSafeInteger(s.last)&&s.first>=1&&s.last>=s.first&&/\.md$/i.test(s.path)&&!s.path.split(/[\\/]/).some(p=>!p||/[:\0]|[. ]$/.test(p)),
       "来源记录不完整。")
   }
-  const rows=db.prepare("SELECT * FROM notes ORDER BY rowid").all()
-  const ids=new Map(rows.map(r=>[r.id,r]))
-  const links=[]
+  // Stream the large columns. Keep only graph edges and caption fingerprints.
+  const rows=db.prepare(`SELECT n.*,d.markdown,c.id AS caption FROM notes n
+    LEFT JOIN note_documents d ON n.id=d.id LEFT JOIN descriptions c ON n.id=c.id ORDER BY n.rowid`)
+  const links=new Map(), hashes=new Map()
   const research=researchAudit(db,rebuild)
   const mirrors={missing:0,edited:0,pending:db.prepare("SELECT count(*) AS n FROM note_documents WHERE pending=1").get().n}
-  for(const r of rows){
-    const {meta,body,sources}=documentRow(db,r)
-    must(byTopic.has(r.topic)&&body.trim()&&Array.isArray(meta.refs)&&Array.isArray(sources),"笔记元数据有误。")
+  for(const r of rows.iterate()){
+    const doc=documentRow(db,r), {meta,body,sources}=doc
+    must(byTopic.has(r.topic)&&body.trim(),"笔记元数据有误。")
     research.check(r,meta)
-    const internal=[]
-    for(const id of meta.refs){
-      if(ids.has(id))internal.push(id)
-      else{
-        must(typeof id==="string"&&original(r.topic,id,"project"),"存在无法解析的笔记关联，未忽略。")
-        total.legacyRefs=(total.legacyRefs??0)+1
-      }
-    }
-    links.push({id:r.id,refs:internal})
+    if(r.caption)hashes.set(r.id,digest(JSON.stringify(localNote(db,r,doc))))
+    links.set(r.id,{id:r.id,topic:r.topic,refs:meta.refs})
     total.refs+=meta.refs.length
     total.sourceLinks+=sources.length
     const path=filename(r.id,root??memories)
@@ -73,12 +67,18 @@ export function audit(db,root,rebuild=false){
       else if(digest(readFileSync(path))!==r.hash)mirrors.edited++
     }
   }
-  ordered(links)
+  for(const row of links.values())row.refs=row.refs.filter(id=>{
+    if(links.has(id))return true
+    must(typeof id==="string"&&original(row.topic,id,"project"),"存在无法解析的笔记关联，未忽略。")
+    total.legacyRefs=(total.legacyRefs??0)+1
+    return false
+  })
+  ordered([...links.values()])
   must(!db.prepare("SELECT 1 FROM description_history h LEFT JOIN descriptions d USING(id) WHERE d.id IS NULL OR h.revision>=d.revision").get(),
     "历史概括的修订号有冲突。")
   for(const c of db.prepare("SELECT * FROM descriptions UNION ALL SELECT * FROM description_history").iterate()){
     const item=captionRow({...c,id:c.id.slice(2)})
-    must(ids.has(c.id)&&item.hash===digest(JSON.stringify(localNote(db,ids.get(c.id)))),"概括引用的笔记版本不匹配。")
+    must(item.hash===hashes.get(c.id),"概括引用的笔记版本不匹配。")
   }
   // Independent of run hashes, SQLite page layout and optional Markdown copies.
   const hash=createHash("sha256")
@@ -90,20 +90,9 @@ export function audit(db,root,rebuild=false){
   return {verified:true,local:total,contentHash:hash.digest("hex"),...research.result(),...(root?{mirrors}:{})}
 }
 
-function openRead(path){
-  must(check(path),"找不到 SQLite 研究库。")
-  for(const s of ["-wal","-shm","-journal"])check(path+s)
-  // An interrupted writer may have spilled pages. SQLite needs permission to
-  // roll those pages back on first access, even though every query is read-only.
-  // Only the active local notebook is eligible, never an external input.
-  const recover=path===file&&check(path+"-journal")
-  const db=new DatabaseSync(path,{readOnly:!recover})
-  try{db.exec("PRAGMA trusted_schema=OFF; PRAGMA busy_timeout=60000; PRAGMA query_only=ON");return db}
-  catch(e){db.close();throw e}
-}
 export function inspect(path=file,root=memories){
   if(root && existsSync(root))check(root,true)
-  const db=openRead(path)
+  const db=openRead(path,true)
   try{
     db.exec("BEGIN")
     return audit(db,root)
@@ -122,7 +111,7 @@ function staging(parent){
   }}
 }
 async function copyDatabase(from,to){
-  const db=openRead(from)
+  const db=openRead(from,true)
   try {await sqliteBackup(db,to)}
   finally {db.close()}
 }

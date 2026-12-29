@@ -1,12 +1,13 @@
 import {join} from "node:path"
 import {spawnSync} from "node:child_process"
 import {readFileSync,readdirSync} from "node:fs"
+import {uuid} from "./wire.mjs"
 import {data,check,globalLibrary} from "./project.ts"
 import {ToolError} from "./stdio.ts"
 
 // A binding is local administrative data, never inferred from the words of a study.
 export function destination(topic) {
-  if(!globalLibrary||!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(topic))return
+  if(!globalLibrary||!uuid.test(topic))return
   const base=join(data,"manuscripts",topic)
   if(!check(join(data,"manuscripts"),true)||!check(base,true))return
   const file=join(base,"binding.json")

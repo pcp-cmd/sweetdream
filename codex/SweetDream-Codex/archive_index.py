@@ -1,6 +1,6 @@
 """Update only the registered source; no discovery of siblings or other vaults."""
 from __future__ import annotations
-import collections, hashlib, json, os, re, shutil, sqlite3, time, uuid
+import json, os, re, sqlite3
 from contextlib import closing
 from pathlib import Path
 import catalog as c
@@ -139,7 +139,7 @@ def load_catalog(data):
     info=load(live/"统计.json")
     objs={v["sha256"]:v for v in c.lines(live/"位置.jsonl")}
     defects=list(c.lines(live/"未展开.jsonl"))
-    expected=c.sha(c.pack([c.VERSION,c.RENDER,spec,objs,defects,info["inputs"]]).encode())
+    expected=c.edition_id(spec,objs,defects,info["inputs"])
     c.check(info["id"]==expected and len(objs)==info["unique"],"版本不匹配，请先核对原目录。")
     return spec,roots,info,objs,defects
 
@@ -174,11 +174,5 @@ def stage_catalog(data, state, label, updates, spans, snapshot):
         if key in spans:obj["corpus"]=spans[key]
         sizes[label]=sizes.get(label,0)+1
     c.check(len({k[:14] for k in objs})==len(objs),"指纹短号冲突。")
-    edition=c.sha(c.pack([c.VERSION,c.RENDER,spec,objs,defects,inputs]).encode())
-    folder=data/"catalog"
-    staged=folder/("incoming-"+uuid.uuid4().hex)
-    staged.mkdir()
-    c.generate(staged,objs,roots,defects,inputs,sizes,edition)
-    c.check(c.intact(staged) and sum(1 for _ in c.lines(staged/"位置.jsonl"))==len(objs),
-            "新目录校验未通过。")
-    return staged,edition
+    edition=c.edition_id(spec,objs,defects,inputs)
+    return c.build_stage(data/"catalog",objs,roots,defects,inputs,sizes,edition),edition

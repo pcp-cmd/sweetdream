@@ -1,21 +1,18 @@
-import { DatabaseSync } from "node:sqlite"
+import type { DatabaseSync } from "node:sqlite"
 import { dirname } from "node:path"
-import { check, legacy } from "./project.ts"
+import { check, legacy, openRead } from "./project.ts"
 import type { ReadScope } from "./recall.ts"
 
 // Archived notebooks are read-only.
 export function history<T>(fn:(db:DatabaseSync)=>T) {
   if (!check(dirname(dirname(legacy)),true) || !check(dirname(legacy),true) || !check(legacy)) return
-  const db = new DatabaseSync(legacy,{readOnly:true})
-  try {
-    db.exec("PRAGMA trusted_schema=OFF; PRAGMA query_only=ON")
-    return fn(db)
-  } finally { db.close() }
+  const db = openRead(legacy)
+  try { return fn(db) } finally { db.close() }
 }
 
-export function previous() {
+export function previous(id?:string) {
   return history(db=>db.prepare(`SELECT id,question,updated,lastNote,steps AS notes,
-    next AS checkpoint,reason,1 AS legacy FROM studies ORDER BY updated DESC`).all()) ?? []
+    next AS checkpoint,reason,1 AS legacy FROM studies ${id?"WHERE id=?":""} ORDER BY updated DESC`).all(...(id?[id]:[]))) ?? []
 }
 const belongs = "SELECT l.note FROM sd_link l JOIN sd_observation o ON o.id=l.ref WHERE o.task=?"
 function has(db:DatabaseSync,name:string) {

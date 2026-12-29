@@ -1,0 +1,83 @@
+{
+  "date": "2026-12-29",
+  "status": "small exploratory studies, aggregate results only",
+  "proof_evaluation": {
+    "tasks": 6,
+    "runs_per_arm_per_task": 1,
+    "complete_proofs": {
+      "native_codex": 5,
+      "sweetdream_0_17_1": 5,
+      "sweetdream_plus_optional_ig": 6
+    },
+    "correct_values": {
+      "native_codex": 6,
+      "sweetdream_0_17_1": 6,
+      "sweetdream_plus_optional_ig": 6
+    },
+    "repeat_selected_task": {
+      "new_runs_per_arm": 3,
+      "new_complete": {
+        "baseline": 3,
+        "optional_ig": 2
+      },
+      "cumulative_runs_per_arm": 4,
+      "cumulative_complete": {
+        "baseline": 3,
+        "optional_ig": 3
+      },
+      "two_sided_exact_p": 1.0
+    }
+  },
+  "synthetic_collaboration": {
+    "tasks": 6,
+    "codex_same_evidence": {
+      "correct": 24,
+      "total": 24
+    },
+    "local_qwen_4b_same_evidence": {
+      "correct": 15,
+      "total": 24
+    },
+    "four_arms": {
+      "ordinary": {
+        "initial_correct": 4,
+        "final_correct": 6,
+        "query_cost": 11
+      },
+      "professional": {
+        "initial_correct": 4,
+        "final_correct": 6,
+        "query_cost": 11
+      },
+      "ordinary_plus_evidence": {
+        "initial_correct": 5,
+        "final_correct": 6,
+        "query_cost": 3
+      },
+      "professional_plus_evidence": {
+        "initial_correct": 5,
+        "final_correct": 6,
+        "query_cost": 3
+      }
+    },
+    "note": "final evidence shared; 24 presentations of six tasks; not 24 independent problems; cost is abstract query points, not tokens"
+  },
+  "postsolve_transfer": {
+    "tasks": 12,
+    "original_sd": {
+      "valid_new_results": 12,
+      "valid_mechanism": 11,
+      "covers_hidden_variant": 5,
+      "solved_variant": 12,
+      "material_errors": 0
+    },
+    "optional_thought_experiment_hint": {
+      "valid_new_results": 12,
+      "valid_mechanism": 10,
+      "covers_hidden_variant": 3,
+      "solved_variant": 11,
+      "material_errors": 1
+    }
+  },
+  "release_decision": "Do not merge optional information-gain or thought-experiment prompts into default runtime."
+}

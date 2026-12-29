@@ -4,7 +4,7 @@ import argparse, base64, contextlib, hashlib, json, os, re, shutil, sys, tempfil
 from pathlib import Path
 from urllib.parse import quote
 import catalog as c
-from archive_index import db_open,load,load_catalog,merge_snapshot,stage_catalog,snapshot_index
+from archive_index import validate_db, db_open,load,load_catalog,merge_snapshot,stage_catalog,snapshot_index
 
 TOPIC=re.compile(r"[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}")
 RESERVED=re.compile(r"(?i)(con|aux|nul|prn|com[0-9¹²³]|lpt[0-9¹²³])(?:\..*)?$")
@@ -186,14 +186,17 @@ def stage(data,topic,root,manifest):
     return enqueue(data,topic,packet(topic,spec["round"],items))
 
 def unseal(p,topic):
-    c.check(c.fingerprint(p)[0]==p.stem,"已暂存的稿件被修改。")
-    raw=load(p)
+    sealed=c.regular(p).read_bytes()
+    c.check(c.sha(sealed)==p.stem,"已暂存的稿件被修改。")
+    raw=json.loads(sealed)
     items=[]
     for item in raw["files"]:
         data=base64.b64decode(item["content"],validate=True)
         items.append(({"path":item["path"],"kind":item["kind"],"sha256":item["sha256"],"cue":item["summary"]},data))
-    c.check(packet(topic,raw["round"],items)==raw,"本轮稿件校验未通过。")
-    return raw["round"],[(normalize_file(row,data),data) for row,data in items]
+    checked=packet(topic,raw["round"],items)
+    c.check(checked==raw,"本轮稿件校验未通过。")
+    for entry in checked["files"]:del entry["content"]
+    return checked["round"],list(zip(checked["files"],(data for _,data in items)))
 
 
 class Publication:
@@ -307,6 +310,7 @@ def flush(data,topic):
         book=read_ledger(data,binding)
         old={r["rel"].casefold():r for r in book["records"]}
         additions={}
+        captions={}
         for p in queue:
             batch,items=unseal(p,topic)
             result["rounds"].append(batch)
@@ -321,16 +325,15 @@ def flush(data,topic):
                     rec.update(summary=same["summary"],method=same["method"])
                 prior=old.get(rel.casefold())
                 if prior:
-                    c.check(prior["rel"]==rel and prior["sha256"]==h and prior["topic"]==topic,
+                    c.check(prior["rel"]==rel and prior["sha256"]==h and prior["topic"]==topic and prior["kind"]==rec["kind"],
                             "同名稿件已有其他内容或归属，请为新版本另取名称。")
                     if rel not in additions:
                         c.check(c.fingerprint(target)==(h,rec["bytes"]),"已归档的稿件有变动，未覆盖。")
                     result["unchanged"]+=1
                     continue
                 c.check(not target.exists(),"目标文件已经存在，未接管既有原稿。")
-                for previous in additions.values():
-                    if previous[0]["sha256"]==h:
-                        c.check(previous[0]["summary"]==rec["summary"] and previous[0]["method"]==rec["method"],"同版稿件应使用同一句概括。")
+                caption=(rec["summary"],rec["method"])
+                c.check(captions.setdefault(h,caption)==caption,"同版稿件应使用同一句概括。")
                 old[rel.casefold()]=rec
                 additions[rel]=rec,raw
         if additions:
@@ -397,10 +400,11 @@ def verify(data,topic):
         seen.add(h)
         counts[rec["kind"]]=counts.get(rec["kind"],0)+1
     if binding["format"]=="snapshot":
-        raw=root/"检索数据"
+        raw=c.clean_dir(root/"检索数据")
         manifest={r["path"]:r for r in c.lines(raw/"原件清单.jsonl")}
         c.check(c.fingerprint(raw/"语料.jsonl")[0]==stats["inputs"][label]["sha256"],"全文语料指纹有变动。")
         with contextlib.closing(db_open(c.regular(snapshot_index(raw)))) as db:
+            validate_db(db)
             for rec in allrecords:
                 h=rec["sha256"]
                 c.check(manifest[rec["rel"]]["sha256"]==h,"原件清单未更新。")

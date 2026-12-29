@@ -1,6 +1,7 @@
 import {homedir} from "node:os"
-import {transaction,digest,storedDocument} from "./project.ts"
-import {save} from "./notes.ts"
+import {transaction,digest} from "./project.ts"
+import {save,documentRow} from "./notes.ts"
+export {documentRow}
 import {captionRow,newer,chunk,must,noteRow,sameQuestion,studyRow,uuid} from "./wire.mjs"
 
 export function remember(db,id,at,body){
@@ -36,6 +37,7 @@ export function markCheckpoint(db,id){
   const previous=Number(prev?.at||prev?.updated||0)
   remember(db,id,previous,prev?.checkpoint)
   const at=Math.max(Date.now(),previous+1)
+  must(Number.isSafeInteger(at),"断点时间无效，未覆盖。")
   db.prepare("INSERT OR REPLACE INTO sync_clock VALUES(?,?)").run(id,at)
   return at
 }
@@ -44,18 +46,7 @@ export function savedCheckpoints(db,topic){
   return db.prepare("SELECT at,body FROM previous_checkpoints WHERE topic=? ORDER BY at DESC").all(topic)
 }
 function asId(id){must(typeof id==="string"&&id.startsWith("m-")&&uuid.test(id.slice(2)),"含有无法同步的旧版引用，原文件保留。");return id.slice(2)}
-export function documentRow(db,r){
-  const raw=storedDocument(db,r.id,r.hash)
-  const header="<!-- SweetDream ",sep=" -->\n\n",end=raw.indexOf(sep)
-  must(raw.startsWith(header)&&end>header.length)
-  const meta=JSON.parse(raw.slice(header.length,end))
-  must(meta.id===r.id&&meta.topic===r.topic&&new Date(r.created).toISOString()===meta.created&&JSON.stringify(meta.refs)===r.refs)
-  const sources=JSON.parse(r.sources).map(key=>db.prepare("SELECT * FROM sources WHERE id=?").get(key))
-  must(sources.every(Boolean)&&JSON.stringify(sources)===JSON.stringify(meta.sources),"来源与笔记原文不一致。")
-  return {meta,sources,body:raw.slice(end+sep.length)}
-}
-export function localNote(db,r){
-  const {meta,sources,body}=documentRow(db,r)
+export function localNote(db,r,{meta,sources,body}=documentRow(db,r)){
   return noteRow({id:asId(r.id),study:r.topic,created:r.created,body,refs:meta.refs.map(asId),sources,cue:meta.cue})
 }
 const topicSql="SELECT id,question,checkpoint,updated,at AS checkpointAt FROM topics JOIN sync_clock ON topic=id"

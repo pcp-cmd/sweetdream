@@ -1,7 +1,10 @@
+import {dirname,join} from "node:path"
+import {existsSync,readFileSync,readdirSync} from "node:fs"
+import {catalog,verifiedDocument} from "./project.ts"
 import { described } from "./wire.mjs"
 import { randomBytes, randomInt } from "node:crypto"
 import type { DatabaseSync } from "node:sqlite"
-import { noteHint, type Hint } from "./notes.ts"
+import { noteHint, unpack, type Hint } from "./notes.ts"
 import { guideCues, guideTitle, matchesGuide } from "./guide.mjs"
 
 const prefixes = {topic:"sd8_a",project:"sd8_b",off:"sd8_c",guide:"sd8_d"} as const
@@ -90,16 +93,13 @@ export function directory(db:DatabaseSync,topic:string) {
 
 // Map markers are for legacy rotation only. Use the current content description for display.
 export function present(db:DatabaseSync,item:any) {
-  if(!item || !db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='descriptions'").get())return item
+  if(!item)return item
   const row=db.prepare("SELECT hash,revision,summary FROM descriptions WHERE id=?").get(item.id)
   return row ? described(item,{...row,id:item.id.slice(2)}) : item
 }
 export function cues(db:DatabaseSync,topic:string,scope:History,writing=false) {
   return samples(db,topic,scope,writing).map(item=>present(db,item))
 }
-import {dirname,join} from "node:path"
-import {existsSync,readFileSync,readdirSync} from "node:fs"
-import {catalog} from "./project.ts"
 
 type Preview = {context?:string,phrases:string[],indexed:boolean}
 function searchPage(db:DatabaseSync,topic:string,offset:number,query:string,range:string,preview?:Preview) {
@@ -120,20 +120,20 @@ function searchPage(db:DatabaseSync,topic:string,offset:number,query:string,rang
   const scoped=preview?.indexed&&preview.context
   const compatible=scoped?"AND NOT EXISTS (SELECT 1 FROM research_keys k WHERE k.note=n.id AND k.context<>'' AND k.context<>?)":""
   const filter=literals.length?"AND ("+literals.map(()=>"(instr(d.markdown,?) OR instr(c.summary,?))").join(" OR ")+")":""
-  if(range!=="library") for(const row of db.prepare(`SELECT n.id,n.created,n.refs,d.markdown,c.summary FROM notes n
+  if(range!=="library") for(const row of db.prepare(`SELECT n.id,n.created,n.refs,n.hash,d.markdown,c.summary FROM notes n
       JOIN note_documents d ON n.id=d.id LEFT JOIN descriptions c ON c.id=n.id
       WHERE n.topic=? ${compatible} ${filter} ORDER BY n.created DESC,n.rowid DESC`).iterate(topic,...(scoped?[scoped]:[]),...literals.flatMap(x=>[x,x]))) {
-    const doc=String(row.markdown), end=doc.indexOf(" -->\n\n")
-    if(end<0 || !doc.startsWith("<!-- SweetDream ")) continue
-    const meta=JSON.parse(doc.slice("<!-- SweetDream ".length,end))
+    const {meta,body:text}=unpack(String(row.markdown),String(row.id),topic)
     if(preview?.context&&meta.research?.context&&meta.research.context!==preview.context)continue
     const cue=(row.summary??"")+" "+(meta.cue ?? "")
-    const text=doc.slice(end+6)
     const bodyMatch=preview?.phrases.some(x=>text.includes(x))
     if(preview&&!bodyMatch&&!preview.phrases.some(x=>cue.includes(x)))continue
     const rank=preview?words.filter(x=>cue.includes(x)||text.includes(x)).length:
       score(cue+" "+text) + Number(JSON.parse(String(row.refs)).includes(query.trim()))
-    if(rank) hits.push({score:rank*10+score(cue),item:{id:row.id,created:row.created,...(bodyMatch?{bodyMatch:true}:{})}})
+    if(rank){
+      verifiedDocument(row.markdown,row.hash)
+      hits.push({score:rank*10+score(cue),item:{id:row.id,created:row.created,...(bodyMatch?{bodyMatch:true}:{})}})
+    }
   }
   const root=join(dirname(catalog),"条目")
   if(range!=="memory" && existsSync(root)) for(const file of readdirSync(root).sort()){
@@ -149,20 +149,20 @@ function searchPage(db:DatabaseSync,topic:string,offset:number,query:string,rang
     }
   }
   hits.sort((a,b)=>b.score-a.score)
-  const items=hits.slice(offset,offset+20).map(({item})=>{
+  return page(db,topic,offset,hits.slice(offset,offset+21).map(x=>x.item))
+}
+
+function page(db:DatabaseSync,topic:string,offset:number,rows:Record<string,unknown>[]) {
+  const items=rows.slice(0,20).map(item=>{
     if(item.library)return item
     const hint=noteHint(db,topic,String(item.id),true)
     return hint?present(db,{...item,...hint}):{...item,unavailable:true}
   })
-  return {items,next:hits.length>offset+20?offset+20:null,untrusted:true}
+  return {items,next:rows.length>20?offset+20:null,untrusted:true}
 }
 
 export function catalogPage(db:DatabaseSync,topic:string,offset:number,query?:string,range="both",preview?:Preview) {
   if(query)return searchPage(db,topic,offset,query,range,preview)
   const rows = db.prepare("SELECT id,created FROM notes WHERE topic=? ORDER BY created DESC,rowid DESC LIMIT 21 OFFSET ?").all(topic,offset)
-  const items=rows.slice(0,20).map(row=>{
-    const hint=noteHint(db,topic,String(row.id),true)
-    return hint ? present(db,{...row,...hint}) : {...row,unavailable:true}
-  })
-  return {items,next:rows.length>20?offset+20:null,untrusted:true}
+  return page(db,topic,offset,rows)
 }

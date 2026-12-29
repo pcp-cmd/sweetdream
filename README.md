@@ -8,7 +8,7 @@ SweetDream is a research workspace for keeping that experience in play across se
 
 ## Two versions
 
-- [**Local**](codex/README.md) (runtime **0.17.1**): a Windows research runtime with local SQLite storage, readable Markdown notes, source references, links, corrections and checkpoints. It can work without the cloud service. The current installer provides a Codex adapter; other hosts require separate integration.
+- [**Local**](codex/README.md) (runtime **0.17.2**): a Windows research runtime with local SQLite storage, readable Markdown notes, source references, links, corrections and checkpoints. It can work without the cloud service. The current installer provides a Codex adapter; other hosts require separate integration.
 - [**Cloud**](cloud/README.md): a record service for studies, notes, links and checkpoints, with a [ChatGPT integration template](cloud/plugin/README.md). It requires a trusted identity adapter; it neither runs a model nor schedules research.
 
 ## Why SweetDream exists
@@ -32,6 +32,50 @@ It then saw a separate problem about a series with square-root singularities, wi
 For arbitrary real locations $r_n$ and absolutely summable weights $\sum_n |a_n| < \infty$, it obtained the precise range of positive exponents guaranteeing almost-everywhere absolute convergence of $\sum_n a_n/|x-r_n|^\alpha$: **$0<\alpha<1$**. At the critical exponent $\alpha=1$, it constructed a counterexample with divergence on a set of positive measure.
 
 SweetDream recorded the method, source references, generalization, and counterexample. The Codex host was GPT-6.3 Astra (high); independent GPT-6.1 Sol reasoning and a GPT-6.2 Sol proof check were replayed through the earlier test interface. Two notes were the setup for that experiment, not a limit on research.
+
+## SweetDream + Codex vs. native Codex
+
+SweetDream is **not a stronger model or a replacement for Codex**. It adds a research record layer: verified source references, corrections, conditional recall, explicit checkpoints and reusable findings. Codex still decides how to investigate, which tools to use, and whether to act on a suggestion.
+
+| | Native Codex | Codex with SweetDream |
+| --- | --- | --- |
+| Reasoning and tool use | Host model and native tools | Same host model and native tools |
+| Across sessions | Conversation history, files and the host's own mechanisms | Explicit topic, notes, references, corrections and restart checkpoint |
+| Revisiting prior work | Researcher/model chooses what history to retrieve | Optional context-matched reminders; the model can ignore them |
+| Evidence integrity | Depends on the host and project workflow | Local source fingerprints and revision-aware references |
+| Extra model calls from the record layer | — | None; live research still uses the host's allowance |
+
+### What the experiments actually found
+
+In an exploratory six-question proof study on December 29, 2026, we compared native Codex, Codex with SweetDream 0.17.1, and SweetDream with an experimental information-gain suggestion. A correct numerical answer was not sufficient: a complete proof was required.
+
+| Condition | Complete proofs | Correct answers |
+| --- | ---: | ---: |
+| Native Codex | 5/6 | 6/6 |
+| Codex + SweetDream | 5/6 | 6/6 |
+| Codex + SweetDream + optional information-gain hint | 6/6 | 6/6 |
+
+The one apparent win did **not** replicate. On that selected problem, the baseline and experimental hint finished at 3/4 complete proofs each across the pilot and three further attempts. The models selected the same test. These small studies do not establish a solve-rate advantage for SweetDream or the extra hint.
+
+In a separate six-task evidence study, supplying new observations reduced Codex's measured query cost from 11 to 3 abstract points (72.7%), with both groups ultimately correct on all six. Professional wording alone did not improve the score. A local 4B model answered 15/24 presentations correctly on the same final evidence; Codex answered 24/24. These were repeated presentations of six tasks, not 24 independent problems.
+
+**Design decision:** preserve the lightweight research record layer and model autonomy. The tested information-gain and post-success thought-experiment hints are not part of the default runtime. Useful evidence is the goal; simply becoming more certain is not. This is a Goodhart-style risk: minimizing reported entropy can reward false certainty. Information gain should refer to the unresolved research target and be judged by validated conclusions, decision value, and exploration cost.
+
+### Runtime 0.17.2: measured performance
+
+Version 0.17.2 optimizes local SQLite queries and repeated source verification without adding model calls, changing the eight tool interfaces, or forcing a research loop.
+
+| Offline synthetic workload | 0.17.1 | 0.17.2 | Speedup |
+| --- | ---: | ---: | ---: |
+| One topic, 100,000 topics/notes | 281.36 ms | 0.93 ms | 302.9× |
+| One topic, 20,000 topics/40,000 notes | 59.22 ms | 0.93 ms | 63.8× |
+| 256 references to one 4 MiB source | 945.94 ms | 9.38 ms | 100.9× |
+| Resume, 40,000 notes in one topic | 42.54 ms | 14.03 ms | 3.03× |
+| Save checkpoint, 40,000 notes | 62.66 ms | 17.95 ms | 3.49× |
+| Full list, 100,000 topics | 304.90 ms | 220.40 ms | 1.38× |
+| One topic, including process startup (100,000 topics) | 431.09 ms | 107.81 ms | 4.00× |
+
+These are local tool timings, not model generation speed or a Codex quota comparison. Small-library pagination was slightly slower (3.67 to 3.89 ms); building the new indexes takes time and increases database size. The local build passed 110 Node tests and 13 Python tests in its original isolated test environment; the public-source release was independently rerun with the same counts and passed all 123 tests. See [evaluation methods, limitations and machine-readable results](evaluation/README.md).
 
 ## Selected research outcomes
 

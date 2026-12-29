@@ -6,21 +6,28 @@ export function must(ok,message="同步记录格式无效。"){if(!ok)throw new 
 export function record(x,keys){
   must(x&&typeof x==="object"&&!Array.isArray(x)&&Object.keys(x).every(k=>keys.includes(k)))
 }
-const secret=/(?:sk-|github_pat_|gh[pousr]_|glpat-|xox[baprs]-|AKIA|AIza|sd8_)[\w.-]{6,}|BEGIN [^\n]*PRIVATE KEY|(?:password|passwd|token|cookie|authorization|api[_ -]?key|secret|密码|密钥|令牌)["']?\s*[:=：]|bearer\s+\S{4,}|\b(?:run|ticket)\b[\s"'\\]*[:=][\s"'\\]*[\da-f-]{32,}/i
+const privateText=/(?:sk-|github_pat_|gh[pousr]_|glpat-|xox[baprs]-|AKIA|AIza|sd8_)[\w.-]{6,}|BEGIN [^\n]*PRIVATE KEY|(?:password|passwd|token|cookie|authorization|api[_ -]?key|secret|密码|密钥|令牌)["']?\s*[:=：]|bearer\s+\S{4,}/i
+const control=/[\0\u202a-\u202e\u2066-\u2069\p{Cs}]/u
+const session=/\b(?:run|ticket)\b[\s"\x27\\]*[:=][\s"\x27\\]*[\da-f-]{32,}/i
+export function unsafeText(s,portable=false){
+  const normalized=s.normalize("NFKC")
+  return control.test(s)||privateText.test(normalized)||(portable&&session.test(normalized))
+}
+export const singleLine=x=>typeof x==="string"&&x.length<=192&&!/[\p{Cc}\p{Cs}\p{Zl}\p{Zp}]/u.test(x)&&Array.from(x).length<=96
 export function safe(value,max=256000){
   must(typeof value==="string"&&value.trim()&&value.length<=max,"请检查研究文本的长度。")
-  must(!secret.test(value.normalize("NFKC"))&&!/[\0\u202a-\u202e\u2066-\u2069]/.test(value),"请先移除凭据或隐藏控制字符。")
+  must(!unsafeText(value,true),"请先移除凭据或隐藏控制字符。")
   return value
 }
 export function oneLine(x){
-  must(typeof x==="string"&&!/[\p{Cc}\p{Cs}\p{Zl}\p{Zp}]/u.test(x)&&Array.from(x).length<=96,"回看理由限一行，最多 96 个字符。")
+  must(singleLine(x),"回看理由限一行，最多 96 个字符。")
   return safe(x)
 }
 function time(t){must(Number.isSafeInteger(t)&&t>0&&t<=Date.now()+300000);return t}
 function id(x){must(typeof x==="string"&&uuid.test(x));return x}
 function source(x){
   record(x,["id","scope","path","hash","first","last"])
-  must(/^s-[a-f0-9]{64}$/.test(x.id)&&/^[a-f0-9]{64}$/.test(x.hash)&&["math","gap"].includes(x.scope))
+  must(typeof x.id==="string"&&typeof x.hash==="string"&&/^s-[a-f0-9]{64}$/.test(x.id)&&/^[a-f0-9]{64}$/.test(x.hash)&&["math","gap"].includes(x.scope))
   must(Number.isSafeInteger(x.first)&&x.first>=1&&Number.isSafeInteger(x.last)&&x.last>=x.first)
   must(/\.md$/i.test(safe(x.path,1024))&&!x.path.split(/[\\/]/).some(p=>!p||/[:\0]|[. ]$/.test(p)))
   return {id:x.id,scope:x.scope,path:x.path,hash:x.hash,first:x.first,last:x.last}
@@ -52,20 +59,24 @@ export function chunk(x){
   for(const a of [x.studies,x.notes]) must(Array.isArray(a)&&a.length<=12&&new Set(a.map(i=>i?.id)).size===a.length)
   return {studies:x.studies.map(studyRow),notes:x.notes.map(noteRow)}
 }
+export function excerpt(text){
+  let heading
+  for(const raw of text.split(/[\r\n\u0085\u2028\u2029]/)){
+    const line=raw.trim()
+    const v=line.replace(/^(?:#{1,6}|[-*+>])\s+/,"").replace(/\s+/g," ")
+    if(!v||/^(?:<!--|\x60\x60\x60|~~~)/.test(v)||!/[\p{L}\p{N}\p{Sm}]/u.test(v))continue
+    if(/^#{1,6}\s/.test(line)){heading??=v;continue}
+    const chars=Array.from(v)
+    return chars.length<=96?v:chars.slice(0,95).join("")+"…"
+  }
+  if(heading)return Array.from(heading).slice(0,96).join("")
+}
 export function hint(row,explicit=false){
   try{
     if(!row||(!explicit&&row.body.length>65536))return
     safe(row.body)
-    if(row.cue!=null)return {topic:row.study,id:row.id,kind:"cue",hint:oneLine(row.cue),untrusted:true}
-    let header
-    for(const line of row.body.split(/[\r\n\u0085\u2028\u2029]/)){
-      const v=line.trim().replace(/^(?:#{1,6}|[-*+>])\s+/,"").replace(/\s+/g," ")
-      if(!v||/^(?:<!--|\x60\x60\x60|~~~)/.test(v)||!/[\p{L}\p{N}\p{Sm}]/u.test(v))continue
-      if(/^#{1,6}\s/.test(line.trim())){header??=v;continue}
-      const cs=Array.from(v)
-      return {topic:row.study,id:row.id,kind:"excerpt",hint:oneLine(cs.length<=96?v:cs.slice(0,95).join("")+"…"),untrusted:true}
-    }
-    if(header)return {topic:row.study,id:row.id,kind:"excerpt",hint:oneLine(Array.from(header).slice(0,96).join("")),untrusted:true}
+    const value=row.cue??excerpt(row.body)
+    if(value)return {topic:row.study,id:row.id,kind:row.cue!=null?"cue":"excerpt",hint:oneLine(value),untrusted:true}
   }catch{return}
 }
 // Extension to 0.8.1. Revision and note hash prevent silent replacements and stale summaries.

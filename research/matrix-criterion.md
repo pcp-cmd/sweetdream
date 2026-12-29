@@ -3,7 +3,7 @@
 Let $R:V\to W_R$ and $H:V\to W_H$ be linear maps with the same finite-dimensional source $V$. Define the stacked map $T:V\to W_R\oplus W_H$ by $T(v)=(Rv,Hv)$. There is a vector $v$ such that $Rv=0$ and $Hv\ne0$ if and only if
 
 $$
-\mathrm{rank}\,T>\mathrm{rank}\,R.
+\mathrm{rank}(T)>\mathrm{rank}(R).
 $$
 
 Indeed, the kernel of the stacked map is $\ker R\cap\ker H$. When the ranks are equal, $\ker R\subseteq\ker H$, and $H$ factors through the image of $R$.

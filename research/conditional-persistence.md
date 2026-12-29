@@ -26,7 +26,7 @@ $$
 Choose a minimal by inclusion nonempty support $T=P(X)$ among such finite modules. Set $e=e_T=\sum_{t\in T}e_t$ and $I=eJe$. Choose a set $U$ of original labels satisfying
 
 $$
-U\supseteq T\cup\bigcup_{x:\,IAe_x\ne0}P(R_x),\qquad D=eJe_UJe.
+U\supseteq T\cup\bigcup_{x:IAe_x\ne0}P(R_x),\qquad D=eJe_UJe.
 $$
 
 Under this setup, $DI=0$ suffices for E1; the reverse vanishing $ID=0$ is not additionally required. The result does not assert that such a vanishing condition holds for general algebras, nor that $ID=0$ alone is sufficient.

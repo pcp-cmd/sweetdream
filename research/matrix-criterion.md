@@ -1,10 +1,9 @@
 # From an obstruction to a matrix test
 
-Let $R$ and $H$ be linear maps with the same finite-dimensional source $V$. There is a vector $v$ such that $Rv=0$ and $Hv\ne0$ if and only if
+Let $R:V\to W_R$ and $H:V\to W_H$ be linear maps with the same finite-dimensional source $V$. Define the stacked map $T:V\to W_R\oplus W_H$ by $T(v)=(Rv,Hv)$. There is a vector $v$ such that $Rv=0$ and $Hv\ne0$ if and only if
 
 $$
-\operatorname{rank}\begin{pmatrix}R\\ H\end{pmatrix}>
-\operatorname{rank}R.
+\mathrm{rank}\,T>\mathrm{rank}\,R.
 $$
 
 Indeed, the kernel of the stacked map is $\ker R\cap\ker H$. When the ranks are equal, $\ker R\subseteq\ker H$, and $H$ factors through the image of $R$.

@@ -3,7 +3,7 @@
 Consider $A=\mathbb C[t]/(t^4)$ and $S=A/(t)$. Its minimal free resolution alternates multiplication by $t$ and $t^3$. Tensoring with $S$ makes both maps zero, so
 
 $$
-\operatorname{Tor}_n^A(S,S)\cong\mathbb C \quad(n\ge0).
+\mathrm{Tor}_n^A(S,S)\cong\mathbb C \quad(n\ge0).
 $$
 
 This familiar algebra gives a known positive signal against which to calibrate a sufficient window detector. It is not claimed as a new result.

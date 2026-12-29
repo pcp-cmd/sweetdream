@@ -2,7 +2,7 @@
 
 Let $A$ be a finite-dimensional basic algebra over $\mathbb C$ with Jacobson radical $J$ and infinite global dimension. Choose a complete set of primitive orthogonal idempotents $e_x$. Write $R_x=e_xA/e_xJ$ and $L_y=Ae_y/Je_y$ for the corresponding simple right and left modules.
 
-The persistence question asks whether there is a fixed pair $(x,y)$ with $e_yAe_x\ne0$ such that $\operatorname{Tor}_n^A(R_x,L_y)\ne0$ in infinitely many degrees. The same algebra and the same original pair must be used throughout. This is the first exit (E1) in our research. The unrestricted statement remains open.
+The persistence question asks whether there is a fixed pair $(x,y)$ with $e_yAe_x\ne0$ such that $\mathrm{Tor}_n^A(R_x,L_y)\ne0$ in infinitely many degrees. The same algebra and the same original pair must be used throughout. This is the first exit (E1) in our research. The unrestricted statement remains open.
 
 ## A11: A conditional persistence result
 
@@ -20,7 +20,7 @@ The arrow is induced by multiplication. Under these hypotheses, the persistence 
 For a finite right $A$-module $X$, put
 
 $$
-P(X)=\{t:\operatorname{Tor}_n^A(X,L_t)\ne0\text{ for infinitely many }n\}.
+P(X)=\{t:\mathrm{Tor}_n^A(X,L_t)\ne0\text{ for infinitely many }n\}.
 $$
 
 Choose a minimal by inclusion nonempty support $T=P(X)$ among such finite modules. Set $e=e_T=\sum_{t\in T}e_t$ and $I=eJe$. Choose a set $U$ of original labels satisfying

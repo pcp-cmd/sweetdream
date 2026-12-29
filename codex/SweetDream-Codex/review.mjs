@@ -1,3 +1,5 @@
+import {questions,proof} from "./questions.mjs"
+import app from "./package.json" with {type:"json"}
 // Read-only suggestions. No external sources, state transitions or proofs.
 import {noteHint} from "./notes.ts"
 import {present,catalogPage} from "./recall.ts"
@@ -8,6 +10,8 @@ const same=(a,b)=>a?.context===b?.context
 const distinct=items=>[...new Set(items)]
 const cap=(items,n)=>items.slice(0,n)
 const direct=(id,cue,r,refs=[],afterCheckpoint)=>({id,cue,r,refs,afterCheckpoint})
+const unresolved=r=>r?.outcome==="blocked"||r?.outcome==="inconclusive"
+const witness=r=>r?.outcome==="counterexample"&&r.test&&r.observed
 const housekeeping=(r,refs)=>!refs?.length&&Object.keys(r??{}).every(k=>k==="minutes"||k==="action")
 const usage={helped:0,unhelpful:0,checkedOnly:0}
 // Only for optional review fields. Empty labels are not signals. Keep zeroes
@@ -138,13 +142,14 @@ function snapshot(db,topic,live){
       yield {note,meta}
     }
   }
-  function pending(){
+  function pending(math){
     for(const {note,meta} of candidateHeaders("recent","")){
       if(!meta)return
       if(housekeeping(meta.research,meta.refs))continue
       const prior=get(note),r=prior?.r
       if(!r||caution(note)||citation(note)){limited=true;return}
-      if(r.needs||r.provides||r.blocker||r.nextTest||r.outcome==="anomaly")return prior
+      if(r.needs||r.provides||r.blocker||r.nextTest||r.alternative||unresolved(r)||
+         r.outcome==="anomaly"||(math&&witness(r)))return prior
       return
     }
   }
@@ -331,7 +336,7 @@ function legacyMatch(db,s,focus){
     ...(focus.premises??[])].filter(v=>v&&Array.from(v).length>=2))
   if(!terms.length)return
   const query=Array.from(terms.join(" ")).slice(0,256).join("")
-  const page=catalogPage(db,s.topic,0,query,"memory",{context:focus.context,phrases:terms,indexed:s.available})
+  const page=catalogPage(db,s.topic,0,query,"memory",{preview:{context:focus.context,phrases:terms,indexed:s.available}})
   let fallback
   for(const row of page.items){
     if(!row.hint)continue
@@ -405,7 +410,7 @@ function routes(db,s){
 function situation(s,origin){
   const r=origin?.r
   if(!r)return {}
-  const peers=(axis,v)=>s.list(axis,v,6,r).filter(x=>x.id!==origin.id&&same(r,x.r)&&!s.caution(x.id))
+  const peers=(axis,v)=>r.context?s.list(axis,v,6,r).filter(x=>x.id!==origin.id&&same(r,x.r)&&!s.caution(x.id)):[]
   const anomalies=r.outcome==="anomaly"&&r.prediction&&r.observed?
     peers("prediction",r.prediction).filter(x=>x.r.outcome==="anomaly"&&x.r.prediction===r.prediction&&x.r.observed):[]
   const similar=r.blocker?peers("blocker",r.blocker).filter(x=>x.r.blocker===r.blocker):[]
@@ -416,8 +421,8 @@ function situation(s,origin){
       r.method&&x.r.method&&x.r.method!==r.method)
     if(hit){shared={premise,id:hit.id};break}
   }
-  const prev=r.method?peers("method",r.method).filter(x=>x.r.method===r.method):[]
-  const stalled=prev.length>=2&&[r,prev[0].r,prev[1].r].every(a=>["blocked","inconclusive"].includes(a.outcome))
+  const stalled=!!r.blocker&&unresolved(r)&&!!r.method&&
+    similar.filter(x=>x.r.method===r.method&&unresolved(x.r)).length>=2
   const contrast=similar.find(x=>r.method&&x.r.method&&x.r.method!==r.method&&
     r.premises?.length&&x.r.premises?.length&&!x.r.premises.some(p=>r.premises.includes(p)))
   const avoided=r.links?.find(l=>l.kind==="unhelpful"&&s.repeatedMiss(l.id,r))
@@ -446,43 +451,40 @@ function compare(s,origin,focus){
     notice:"仅并列原记录和本次表述。相同词语不保证条件相同，异名也不排除等价。"}
 }
 
-function suggestion(origin,info,retry,warning,old,sharedRef,comparison){
+function suggestion(origin,{info,retry,warning,match,common,comparison,check,pair,details},q){
   const r=origin?.r
   const ask=(action,signal,question,ids=[])=>({action,signal,question,ids})
   if(warning||retry?.status==="caution")
-    return ask("challenge","correction","哪条前提受到了更正或反驳？先核对受影响的依赖及其适用条件。",warning?.by?[warning.by]:[])
-  if(comparison&&!retry)return ask("challenge","compare",
-    "把两边的对象、量词和前提写回原题。能否给出从新表述到旧条件的推导，或找出破坏推导的例子？",[comparison.id])
+    return ask("challenge","correction",questions.correction,warning?.by?[warning.by]:[])
+  if(check)return ask("challenge","citation",questions.citation)
+  if(comparison&&!retry)return ask("challenge","compare",q.transfer,[comparison.id])
+  if(q===proof&&witness(r))
+    return ask("challenge","counterexample",q.implication)
   if(r?.outcome==="anomaly"){
-    if(info.anomalies.length)return ask("challenge","anomaly_repeat",
-      "多次记录偏离同一预期。数据和误差源独立吗？哪项新预测能区分原解释与替代解释？",info.anomalies.map(x=>x.id))
-    return ask("challenge","anomaly_check",
-      "先核对定义、测量和实现。换独立样本或方法复测，什么结果能把噪声和真实反例分开？")
+    if(info.anomalies.length)return ask("challenge","anomaly_repeat",q.prediction,info.anomalies.map(x=>x.id))
+    return ask("challenge","anomaly_check",q===proof?q.implication:q.verification)
   }
-  if(retry?.status==="candidate")return ask("recombine","revisit",
-    "旧缺口的各项条件已有对应记录。对象、量词、版本和证明强度逐一吻合吗？回到原失败处复验。")
-  if(info.shared)return ask("challenge","shared_premise",
-    "两种方法依赖同一前提。若它为真，哪个现象绝不该出现？怎样单独检验它，并试一条不借此前提的路？",[info.shared.id])
-  if(info.avoided)return ask("explore","repeated_miss",
-    "同一材料在本题多次未提供帮助。换一个假设、反方向或独立来源，能否得到不同的可检验预期？",[info.avoided])
+  if(retry?.status==="candidate")return ask("recombine","revisit",q.verification)
+  if(info.shared)return ask("challenge","shared_premise",q.dependency,[info.shared.id])
+  if(info.avoided)return ask("explore","repeated_miss",q.evidence,[info.avoided])
   if(info.stalled||info.repeat?.length&&r?.outcome==="blocked")
-    return ask("reframe","repeated_blocker",
-      "同一困难再次出现。保留原题和约束，去掉一个额外假设或更换表示，能否构造区分两种解释的例子？",info.repeat.map(x=>x.id))
-  if(retry)return ask("recombine","partial",
-    "新旧记录有交集。还缺哪一项条件，哪一条仅有实验或条件证据？")
-  if(old)return ask("explore","legacy_match",
-    old.match==="body"?"旧笔记正文出现相同表述。回到原段，核对对象与条件是否相同。":
-      "旧概括提到同一表述。它当时的对象、失败位置和现在相同吗？",[old.id])
+    return ask("reframe","repeated_blocker",q.simplify,info.repeat.map(x=>x.id))
+  if(retry)return ask("recombine","partial",q.sufficiency)
+  if(match)return ask("explore","legacy_match",q.evidence,[match.id])
   if(r?.links?.some(x=>x.kind==="analogy")||r?.action==="transfer")
-    return ask("transfer","analogy","旧材料当时证明了什么？换到今天的对象，哪一步仍然成立，哪一步需要额外假设？")
+    return ask("transfer","analogy",q.transfer)
   if(r?.outcome==="progress"&&r.evidence==="checked")
-    return ask("exploit","progress","这项进展排除了哪种现象？过去哪条路线可能恰好因此卡住？回到当时的条件检验。")
-  if(sharedRef)return ask("challenge","shared_reference",
-    "近期两条笔记引用了同一份记录。它只是共同背景，还是两条方法都离不开的前提？",[sharedRef.source,sharedRef.other])
-  if(r?.blocker||r?.needs||r?.outcome==="inconclusive"||r?.outcome==="blocked")
-    return ask("explore","open","缺的那一步要起什么作用？")
-  if(r?.alternative||r?.nextTest)return ask("explore","alternative",
-    "这条候选解释对未参与构造的例子有什么不同预测？")
+    return ask("exploit","progress",q.verification)
+  if(common)return ask("challenge","shared_reference",q.dependency,[common.source,common.other])
+  const pending=r?.blocker&&r.nextTest&&(details||!r.outcome||unresolved(r))
+  if((pending||r?.alternative)&&!(r.nextTest&&r.prediction))
+    return ask("explore","alternative",q.prediction)
+  if(r?.nextTest)return
+  if(pair)return ask("explore","parallel",q.implication)
+  if(r?.blocker||r?.needs||unresolved(r)){
+    if(q===proof)return ask("explore","open",r?.needs?.length>1?q.sufficiency:q.direct)
+    return ask("explore","open",q.evidence)
+  }
 }
 
 
@@ -550,7 +552,7 @@ function sample(s,rows){
   return {items,stats,feedback,notice:"本题最近至多 12 条带结构且可提示的记录。受更正影响者不计入统计。次数与耗时不代表成功概率。"}
 }
 
-export function suggest(db,topic,scope,base,{event,focus,refs,id,lastNote,details=false,resume=false}={}){
+export function suggest(db,topic,scope,base,{event,focus,refs,id,lastNote,details=false,brief=false,resume=false,lens=app.edition}={}){
   if(scope==="off")return {cues:[]}
   const live=id?direct(id,undefined,event,refs):focus?direct("focus",undefined,focus):undefined
   const s=snapshot(db,topic,live)
@@ -562,12 +564,12 @@ export function suggest(db,topic,scope,base,{event,focus,refs,id,lastNote,detail
   if(returning&&origin?.afterCheckpoint>0&&
      db.prepare("SELECT at FROM sync_clock WHERE topic=?").get(topic)?.at===origin.afterCheckpoint)
     result.afterCheckpoint=origin.id
-  const carried=returning&&origin&&housekeeping(origin.r,origin.refs)&&!s.caution(origin.id)&&s.pending()
+  const carried=returning&&origin&&housekeeping(origin.r,origin.refs)&&!s.caution(origin.id)&&s.pending(lens==="math")
   if(carried)origin=carried
   const comparison=compare(s,origin,focus)
   const retry=comparison?.warning?undefined:revisit(s,origin,comparison?.id)
   const info=situation(s,origin)
-  const recent=details||origin?.r?.premises||origin?.r?.blocker?s.list("recent","",12):[]
+  const recent=(details&&!brief)||origin?.r?.premises||origin?.r?.blocker?s.list("recent","",12):[]
   const changed=origin?.r?.links?.find(l=>cautions.includes(l.kind))
   const warning=(origin&&s.caution(origin.id))||(changed?{kind:changed.kind,id:changed.id,by:origin.id}:undefined)||
     comparison?.warning||retry?.conditions.find(c=>c.warning)?.warning
@@ -575,13 +577,12 @@ export function suggest(db,topic,scope,base,{event,focus,refs,id,lastNote,detail
   const common=!origin?.r?sharedSource(db,s,origin):undefined
   const check=origin&&s.citation(origin.id)
   const pair=!retry&&!comparison&&!match&&!warning?parallel(db,s,origin):undefined
-  const prompt=suggestion(origin,info,retry,warning,match,common,comparison)??
-    (check?{action:"challenge",signal:"citation",question:check.notice}:
-      pair?{action:"explore",signal:"parallel",question:pair.notice}:undefined)
+  const q=lens==="math"?proof:questions
+  const prompt=suggestion(origin,{info,retry,warning,match,common,comparison,check,pair,details},q)
   const priority=distinct([warning?.by,comparison?.id,retry?.target,carried?origin.id:null,...(retry?.conditions??[]).flatMap(c=>c.via??[]),
     check?.by,info.contrast,...(prompt?.ids??[]),pair?.id].filter(key=>key&&key!=="focus"&&key!==id))
   const selected=!s.available&&!prompt?base:choose(db,base,s,origin,priority,recent)
-  const overview=details&&!focus?routes(db,s):[]
+  const overview=details&&!brief&&!focus?routes(db,s):[]
   if(focus?.against&&comparison&&!warning&&comparison.context!=="different"){
     const examples=[]
     s.feedback(comparison.id,focus.context?focus:comparison.before,examples)
@@ -589,19 +590,19 @@ export function suggest(db,topic,scope,base,{event,focus,refs,id,lastNote,detail
     if(uses.length)comparison.usageExamples=uses
   }
   const summary=origin?.r
-  let review=prompt||details||retry||carried?signals({
-    action:prompt?.action,signal:prompt?.signal,question:prompt?.question,
+  let review=prompt||details||retry||carried||summary?.nextTest?signals({
+    question:prompt?.question,signal:prompt?.signal,action:prompt?.action,
     from:origin?.id,carried:!!carried,
     blocker:returning&&!warning&&summary?.blocker!==retry?.blocker&&summary?.blocker,
     parallel:pair,citationCheck:check,routes:overview.length&&overview,
     related:priority.length&&cap(priority,6),shared:info.shared,contrast:info.contrast,
     nextTest:!warning&&summary?.nextTest,alternative:!warning&&summary?.alternative,
     common,legacy:prompt?.signal==="legacy_match"&&match,reviewNeeded:warning,
-    comparison,revisit:retry,sample:details&&sample(s,recent),
+    comparison,revisit:retry,sample:details&&!brief&&sample(s,recent),
     limited:!!(s.limited||hidden),optional:true,untrusted:true
   }):undefined
   if(resume&&selected.length&&!review)review={signal:"recall",optional:true,untrusted:true,
-    ...(s.limited||hidden?{limited:true}:{}),question:"有哪条旧经验值得回看？"}
+    ...(s.limited||hidden?{limited:true}:{}),question:q.evidence}
   if(returning&&review&&!prompt&&origin?.refs?.length&&!origin.r&&origin.id===lastNote){
     for(const key of cap(origin.refs,3)){
       const source=s.get(key)
@@ -611,5 +612,6 @@ export function suggest(db,topic,scope,base,{event,focus,refs,id,lastNote,detail
     }
     if(s.limited)review.limited=true
   }
+  if(q===proof&&review?.question&&!["correction","citation"].includes(review.signal))review.lens="math"
   return {...result,cues:selected,...(review?{review}:hidden?{limited:true}:{})}
 }

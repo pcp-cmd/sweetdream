@@ -48,10 +48,18 @@ function ordinary(db:DatabaseSync,topic:string,scope:"topic"|"project"):Cue[] {
 }
 
 function latestGuide(db:DatabaseSync) {
-  const maps = db.prepare(`SELECT topic,id,refs FROM notes
-    WHERE topic IN (SELECT id FROM topics WHERE question=?) AND refs<>'[]'
-    ORDER BY created DESC,id DESC`)
-  for (const {topic,id,refs} of maps.iterate(guideTitle)) {
+  // Stream in the original tie order. Skip only definite non-maps before
+  // opening mirrors. Escaped JSON still goes through the full validator.
+  const topics=db.prepare("SELECT id FROM topics WHERE question=? LIMIT 2").all(guideTitle)
+  if(!topics.length)return
+  const one=topics.length===1
+  const maps = db.prepare(`SELECT topic,id,refs FROM (
+    SELECT topic,id,refs FROM notes
+    WHERE ${one?"topic=?":"topic IN (SELECT id FROM topics WHERE question=?)"} AND refs<>'[]'
+    ORDER BY created DESC,id DESC LIMIT -1 OFFSET 0
+  ) n WHERE EXISTS (SELECT 1 FROM note_documents d WHERE d.id=n.id
+    AND octet_length(d.markdown)<=65536 AND (instr(d.markdown,'【地图】') OR instr(d.markdown,'\\u')))`)
+  for (const {topic,id,refs} of maps.iterate(one?String(topics[0].id):guideTitle)) {
     if (typeof topic!=="string" || typeof id!=="string" || typeof refs!=="string") continue
     const hint = noteHint(db,topic,id)
     if (hint?.kind!=="cue" || !hint.hint.startsWith("【地图】")) continue
@@ -102,7 +110,7 @@ export function cues(db:DatabaseSync,topic:string,scope:History,writing=false) {
 }
 
 type Preview = {context?:string,phrases:string[],indexed:boolean}
-function searchPage(db:DatabaseSync,topic:string,offset:number,query:string,range:string,preview?:Preview) {
+function searchPage(db:DatabaseSync,topic:string,offset:number,query:string,range:string,limit:number,preview?:Preview) {
   const terms=[...new Set(query.toLowerCase().trim().split(/\s+/))]
   const hits:{score:number,item:Record<string,unknown>}[]=[]
   function score(text:string) {
@@ -149,20 +157,22 @@ function searchPage(db:DatabaseSync,topic:string,offset:number,query:string,rang
     }
   }
   hits.sort((a,b)=>b.score-a.score)
-  return page(db,topic,offset,hits.slice(offset,offset+21).map(x=>x.item))
+  return page(db,topic,offset,hits.slice(offset,offset+limit+1).map(x=>x.item),limit)
 }
 
-function page(db:DatabaseSync,topic:string,offset:number,rows:Record<string,unknown>[]) {
-  const items=rows.slice(0,20).map(item=>{
+function page(db:DatabaseSync,topic:string,offset:number,rows:Record<string,unknown>[],limit:number) {
+  const items=rows.slice(0,limit).map(item=>{
     if(item.library)return item
     const hint=noteHint(db,topic,String(item.id),true)
     return hint?present(db,{...item,...hint}):{...item,unavailable:true}
   })
-  return {items,next:rows.length>20?offset+20:null,untrusted:true}
+  return {items,next:rows.length>limit?offset+limit:null,untrusted:true}
 }
 
-export function catalogPage(db:DatabaseSync,topic:string,offset:number,query?:string,range="both",preview?:Preview) {
-  if(query)return searchPage(db,topic,offset,query,range,preview)
-  const rows = db.prepare("SELECT id,created FROM notes WHERE topic=? ORDER BY created DESC,rowid DESC LIMIT 21 OFFSET ?").all(topic,offset)
-  return page(db,topic,offset,rows)
+export function catalogPage(db:DatabaseSync,topic:string,offset:number,query?:string,range="both",
+    {brief,preview}:{brief?:boolean,preview?:Preview}={}) {
+  const limit=brief?5:20
+  if(query)return searchPage(db,topic,offset,query,range,limit,preview)
+  const rows = db.prepare("SELECT id,created FROM notes WHERE topic=? ORDER BY created DESC,rowid DESC LIMIT ? OFFSET ?").all(topic,limit+1,offset)
+  return page(db,topic,offset,rows,limit)
 }

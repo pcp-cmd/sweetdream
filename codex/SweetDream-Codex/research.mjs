@@ -13,33 +13,33 @@ const line=(description,maxLength=96)=>({type:"string",minLength:1,maxLength,des
 const lines=description=>({type:"array",minItems:1,maxItems:6,items:line(description)})
 const record=(properties,required=[])=>({type:"object",properties,required,additionalProperties:false,minProperties:1})
 const common={
-  context:line("本次对象、量词和版本。区分同名条件的不同语境。"),
-  method:line("实际方法，不限制将来用途。"),
-  blocker:line("具体障碍或仍不能解释的差异。"),
-  premises:lines("共同使用的前提，每项写一条。"),
-  needs:lines("缺少的条件，同时需要的写在同一组。"),
-  provides:lines("本次得到或试探的条件，沿用原词。匹配仅提示复核。"),
-  prediction:line("原假设的可检验预期。",160),
+  context:line("对象、量词和版本。"),
+  method:line("实际方法。"),
+  blocker:line("障碍或未解释的差异。"),
+  premises:lines("共同前提，每项一条。"),
+  needs:lines("同时缺少的条件。"),
+  provides:lines("所得或试探的条件，沿用原词，须复核。"),
+  prediction:line("可检验的预期。",160),
   observed:line("实际观察，注明限制。",160),
   outcome:choice(["progress","blocked","counterexample","anomaly","inconclusive"],"本次结果或尚未定论。")
 }
 export const focusSchema={...record({...common,
-  phrases:lines("临时查找的旧称、异述或关系原词，仅作字面线索，不参加条件推导。"),
-  against:line("指定一条本题旧笔记作对照，不要求措辞相同。保留原词，不推断等价。",100)
-}),description:"仅用于本次研究回看。临时提出条件、障碍或预期，不写入笔记或断点。"}
+  phrases:lines("旧称等字面线索，不推导条件。"),
+  against:line("指定本题旧笔记编号对照，不推断等价。",100)
+}),description:"本次临时对照，不保存。"}
 export const researchSchema={...record({...common,
   action:choice(actions,"可选研究动作。新方法直接写 method。"),
-  evidence:choice(["idea","conditional","tested","checked"],"作者注明的证据。实验或已核都需写 test 和 observed，工具不判定证明。"),
+  evidence:choice(["idea","conditional","tested","checked"],"tested 和 checked 须有 test 与 observed，不判定证明。"),
   test:line("已经做过的核查及依据。",160),
   alternative:line("新的候选解释或不同表达。",160),
   nextTest:line("还没做的区分性检验。",160),
   minutes:{type:"integer",minimum:1,maximum:10000000,description:"可选的实测耗时，不估填。"},
   links:{type:"array",minItems:1,maxItems:12,items:record({
     id:line("允许访问的原笔记编号，会一并写入 refs。",100),
-    kind:choice(relations,"本条与原笔记的关系。helped、unhelpful 和 checkedOnly 是实际使用反馈。"),
+    kind:choice(relations,"笔记关系或实际使用反馈。"),
     when:line("关系成立的条件或当时的限制。")
   },["id","kind"])}
-}),description:"有复用价值才随正文记录，可只写一两项。研究事实与证据，不记录内部推理。"}
+}),description:"只记可复用事实，不记录内部推理。"}
 
 export function validateResearch(value,preview=false) {
   const schema=preview?focusSchema:researchSchema

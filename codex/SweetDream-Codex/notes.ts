@@ -127,8 +127,9 @@ export function accessible(db:DatabaseSync,topic:string,target:unknown,scope:Rea
 export function save(db:DatabaseSync,topic:string,text:string,refs:string[]=[],sources:string[]=[],cue?:string,
                      imported?:{id:string,created:number}, links:ReadScope="project",research?:Record<string,unknown>,
                      afterCheckpoint?:number) {
-  for (const ref of refs) {
-    const row = db.prepare("SELECT topic FROM notes WHERE id=?").get(ref)
+  const lookup = refs.length ? db.prepare("SELECT topic FROM notes WHERE id=?") : undefined
+  for (const ref of new Set(refs)) {
+    const row = lookup!.get(ref)
     if (!(row ? accessible(db,topic,row.topic,links) : original(topic,ref,links)))
       throw new ToolError("找不到关联笔记。可在正文自由提及，或核对编号。")
   }

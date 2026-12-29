@@ -1,0 +1,4 @@
+interface:
+  display_name: "SweetDream Math"
+  short_description: "数学研究，严格证明与反例，按需回看旧经验，接续同一研究库断点"
+  default_prompt: "$sweetdream-math"

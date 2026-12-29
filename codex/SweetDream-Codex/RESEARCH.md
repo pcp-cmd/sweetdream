@@ -1,4 +1,27 @@
+# SweetDream 2.0
+
+按次选数学用 lens=math。 恢复时以当前安装版本为准。单次选择不写入笔记。仅存断点的 blocker 为临时条件，恢复时重看断点，持久障碍请随笔记正文记录。
+
 # 怎样在研究途中用上旧经验
+
+## 可选简略回看
+
+`dream_memory` 在 `view:"index"` 和 `view:"research"` 下支持 `brief:true`。它仅影响本次返回。示例中的 `run` 换成本轮实际参数。
+
+~~~json
+{"run":"本轮参数","view":"research","lens":"math","brief":true}
+~~~
+
+- 目录每页最多 5 条。将 `next` 原样用作下次的 `cursor`。需要全文时按 `id` 读取。
+- 研究视图保留条件提示、引用与更正，省略 `sample` 和 `routes`。只返回所选证据范围内的提示，不能据此推断没有其他更正。
+- 简略 `goal` 只含题号、笔记数和末条编号。需要原题、断点或完整视图时省略 `brief`。简略模式不会设置 `hints:false`。旧工具未列出 `brief` 时直接省略。
+- 显式选择 `history:"topic"` 时，限定只搜资料库的 `range:"library"` 会报告范围冲突。默认搜索和 `both` 在此范围内只搜索本题。
+
+## 可选数学问题
+
+本机的 `dream_start`、`dream_note` 及 `dream_memory` 的 `view:"research"` 接受可选的 `lens:"math"`。只影响本次建议，不切换资料范围，不写入笔记或断点。若无适用的问题则不返回问题。`hints:false` 和 `history:"off"` 的边界不变。更正与引用警示保留通用措辞。实际返回专用问题时，`review.lens` 是 `"math"`。只把 `review.question` 当作可选问题。看到提示不算验收通过。
+
+例如在允许回看时，`dream_memory({run,view:"research",lens:"math",focus:{needs:["同一个见证","与维数无关的界"]}})` 可以临时检查两个条件是否相容。`focus` 不改变研究记录。已有明确计划和预期时不必追问。具体反例需有 `outcome:"counterexample"`、`test` 和 `observed` 才进入专门的反例检查。证据是否可靠仍由研究者判断。
 
 ## 可选线索
 

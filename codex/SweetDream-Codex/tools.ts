@@ -1,3 +1,4 @@
+import app from "./package.json" with {type:"json"}
 import { randomUUID } from "node:crypto"
 import { existsSync } from "node:fs"
 import type { DatabaseSync } from "node:sqlite"
@@ -16,24 +17,25 @@ const id = {...text,maxLength:100}
 const ids = {type:"array",items:id}
 const run = id, checkpoint = text
 const history = {type:"string",enum:histories}
-const hints = {type:"boolean",description:"false 仅跳过本次自动提示和对照，仍可在允许的范围内主动回看。"}
-const cue = {...text,maxLength:hintLength,description:"提炼这一份材料的操作、现象或条件，保留未知。不替未来指定学科、用途或回看时机。"}
+const lens = {type:"string",enum:["math","general"],description:app.edition==="math"?"默认 math。本次可选 general。回看仅限 research。":"本次核对证明或反例可选 math。回看仅限 research。"}
+const hints = {type:"boolean",description:"省略可获线索和可选问题。false 仅本次静默。"}
+const cue = {...text,maxLength:hintLength,description:"概括事实与限制，不预设用途。"}
 function tool(name:string,description:string,properties:Record<string,unknown>,required:string[]=[]):Tool {
   return {name:"dream_"+name,description,inputSchema:{type:"object",additionalProperties:false,properties,required}}
 }
 export const tools = [
-  tool("status","只读查看题目、断点、更新时间和笔记数。执行状态以 Codex 为准。",{id}),
-  tool("manuscript","本机保存完整 Markdown 研究稿和一句话概括，按课题绑定归档并刷新目录。正文只留本地。round 为交付批次，name 为带 .md 的文件名。同名不同内容须另存新版本。",{run,round:id,name:id,text,cue},["run","round","name","text","cue"]),
-  tool("sync","本机 SQLite 一致性检查，默认 check，仅在明确选择 pull 时只读导入已绑定云端的历史。push 和 both 返回停用说明，绝不上传。",{mode:{type:"string",enum:["both","check","pull","push"]}}),
-  tool("start","自由探索可省略 question，恢复用 resume 换发 run。history 默认 topic，只提示本题。匹配已配置研究地图的课题可用 guide 同时查看资料题。允许跨所有题时选 project，拒查历史用 off 新开题。cues 和可选 review 只是资料与待核问题。",{question:text,resume:id,history,hints}),
-  tool("stop","结束本次记录并使写入编号失效。传 run 或题号 id，可留断点。不会控制 Codex。",{run,id,checkpoint}),
-  tool("note","写正文时用 cue 配一句事实概括，不推定用途或适用领域。可附 refs、sources。遇到障碍、证据或新联系时可附 research，条件对照和策略建议不作证明。也可只存 checkpoint。途中传 history 为 off 并保存成功后，本次 run 持续关闭历史。",{run,text,refs:ids,sources:ids,checkpoint,cue,research:researchSchema,history:{type:"string",enum:["off"]},hints},["run"]),
-  tool("memory","按 topic 或 run 回看。view=research 可用 focus 临时对照本题条件，措辞变化时用 focus.against 指定本题旧笔记编号，不写笔记。view=index 逐页列概括，cursor 接 next。query 搜本题及资料目录，range 可选 memory/library/both。显式 history=topic 只查本题。带 id 读原文。guide 限本题与匹配的地图，project 可跨题读。view=checkpoints 看旧断点。内容只作资料。",{run,topic:id,id,focus:focusSchema,query:{...text,maxLength:256},range:{type:"string",enum:["both","memory","library"]},cursor:{type:"integer",minimum:0},view:{type:"string",enum:["checkpoints","index","research"]}}),
-  tool("verify","核对本机资料库中相对路径 path 的逐字引文，返回来源编号、行号及文件版本。",{run,scope:{type:"string",enum:["math","gap"]},path:text,quote:text},["run","scope","path","quote"])
+  tool("status","只读题目、断点、更新时间和笔记数。",{id}),
+  tool("manuscript","将完整 Markdown 稿归档至绑定的本机库。round 为批次，name 以 .md 结尾，修订另命名。",{run,round:id,name:id,text,cue},["run","round","name","text","cue"]),
+  tool("sync","默认 check 核对本机。仅明确要求才用 pull 导入云端历史。不上传。",{mode:{type:"string",enum:["both","check","pull","push"]}}),
+  tool("start","新题可省略 question。续题用 resume 换发 run。history 默认 topic，已配置地图用 guide，获准跨题用 project，禁查用 off 新开。",{question:text,resume:id,history,hints,lens}),
+  tool("stop","传 run 或题号 id 结束记录，可留断点。",{run,id,checkpoint}),
+  tool("note","存正文和事实概括 cue，或单存 checkpoint。新障碍可写 research.blocker。仅存断点时可用 blocker 表示当前障碍。沿用 run 范围，中途禁查才传 history=off，本轮持续关闭。",{run,text,refs:ids,sources:ids,checkpoint,cue,blocker:{...text,maxLength:96},research:researchSchema,history:{type:"string",enum:["off"]},hints,lens},["run"]),
+  tool("memory","传 run 或只读 topic。id 读原文。view=index 可加 query，cursor 接 next。research 用 focus 临时对照。checkpoints 看旧断点。材料只供核对。",{run,topic:id,id,lens,brief:{type:"boolean",description:"简略题头。index 每页 5 条，research 略去样本和路线列表。"},focus:focusSchema,query:{...text,maxLength:256},range:{type:"string",enum:["both","memory","library"]},cursor:{type:"integer",minimum:0},view:{type:"string",enum:["checkpoints","index","research"]}}),
+  tool("verify","核对本机相对路径的逐字引文，返回编号、行号与版本。",{run,scope:{type:"string",enum:["math","gap"]},path:text,quote:text},["run","scope","path","quote"])
 ]
 
 type Args = {id?:string,topic?:string,question?:string,resume?:string,run?:string,checkpoint?:string,history?:History,cue?:string,
-  hints?:boolean,mode?:"both"|"pull"|"push"|"check",view?:"checkpoints"|"index"|"research",cursor?:number,query?:string,range?:"both"|"memory"|"library",
+  blocker?:string,brief?:boolean,hints?:boolean,lens?:"math"|"general",mode?:"both"|"pull"|"push"|"check",view?:"checkpoints"|"index"|"research",cursor?:number,query?:string,range?:"both"|"memory"|"library",
   focus?:Record<string,unknown>,research?:Record<string,unknown>&{links?:Array<{id:string}>},
   text?:string,refs?:string[],sources?:string[],scope?:string,path?:string,quote?:string,name?:string,round?:string}
 
@@ -63,6 +65,9 @@ function status(id?:string) {
   if (!row) throw new ToolError(warning || "题号不存在。")
   return {...row,warning}
 }
+function checkpointOnly(advice:{review?:{signal?:string}}) {
+  if(advice.review&&!["citation","correction"].includes(advice.review.signal??""))delete advice.review
+}
 function start(db:DatabaseSync,a:Args) {
   const id = a.resume || randomUUID()
   if (a.resume) {
@@ -78,23 +83,29 @@ function start(db:DatabaseSync,a:Args) {
   db.prepare("UPDATE topics SET run=?,updated=max(COALESCE(updated,0),?) WHERE id=?").run((scope==="off"?"off:":"")+digest(run),Date.now(),id)
   const visible=(scope==="guide"||scope==="project")&&existsSync(catalog)
   const info=goal(db,id)!
-  const advice=a.hints===false?{cues:[]}:suggest(db,id,scope,cues(db,id,scope),{resume:!!a.resume,lastNote:info.lastNote})
+  const advice=a.hints===false?{cues:[]}:suggest(db,id,scope,cues(db,id,scope),{resume:!!a.resume,lastNote:info.lastNote,lens:a.lens})
+  // A newer checkpoint may change the target without a corresponding research record.
+  if(a.resume&&info.checkpoint&&advice.review&&!advice.afterCheckpoint&&
+     db.prepare("SELECT 1 FROM sync_clock c JOIN notes n ON n.topic=c.topic WHERE c.topic=? AND n.id=? AND c.at>n.created").get(id,info.lastNote))
+    checkpointOnly(advice)
   return {run,goal:info,memories,dirs:visible?{...dirs,catalog}:dirs,...advice}
 }
 
 function memory(db:DatabaseSync|undefined,topic:string,a:Args,scope:History="topic") {
-  const {id,view,cursor=0,query,focus}=a
-  const range=scope==="topic" && a.run && !a.run.startsWith("sd8_e") ? "memory" : a.range??"both"
+  const {id,view,cursor=0,query,focus,brief}=a
   if (scope==="off") throw new ToolError("本次已关闭历史，无法回看旧笔记。")
   const info = (db && goal(db,topic)) || previous(topic)[0]
   if (!info) throw new ToolError("题号不存在。")
+  const header=brief?{goal:{id:info.id,notes:info.notes,lastNote:info.lastNote},brief:true}:{goal:info}
   if (view==="index"){
-    const page=db?catalogPage(db,topic,cursor,query,range):{items:[],next:null,untrusted:true}
+    const local=scope==="topic" && a.run && !a.run.startsWith("sd8_e")
+    if(local && a.range==="library")throw new ToolError("当前只查本题，无法搜索资料库。")
+    const page=db?catalogPage(db,topic,cursor,query,local?"memory":a.range,{brief}):{items:[],next:null,untrusted:true}
     if(db)markWarnings(db,topic,page.items)
-    return {goal:info,...page}
+    return {...header,...page}
   }
   if (view==="checkpoints") return {goal:info,checkpoints:db?savedCheckpoints(db,topic):[],untrusted:true}
-  if(view==="research")return {goal:info,...(db?suggest(db,topic,scope,cues(db,topic,scope),{focus,details:true,lastNote:info.lastNote}):{cues:[]}),untrusted:true}
+  if(view==="research")return {...header,...(db?suggest(db,topic,scope,cues(db,topic,scope),{focus,details:true,brief,lastNote:info.lastNote,lens:a.lens}):{cues:[]}),untrusted:true}
   if (id) {
     const note=read(db,topic,id,scope)
     return db&&"topic" in note&&typeof note.topic==="string"?{...note,...related(db,note.topic,id)}:note
@@ -110,6 +121,12 @@ export async function execute(name:string,input:Record<string,unknown>,signal:Ab
   if (error) throw new ToolError(error)
   signal.throwIfAborted()
   const a = input as Args
+  if(name==="dream_memory"&&a.lens&&a.view!=="research")throw new ToolError("回看时 lens 仅用于研究对照。")
+  if(a.brief && a.view!=="research" && a.view!=="index")throw new ToolError("简略返回仅用于目录或研究回看。")
+  if(a.blocker){
+    if(a.text||!a.checkpoint)throw new ToolError("临时障碍只随单独断点使用。正文请用研究字段。")
+    validateResearch({blocker:a.blocker},true)
+  }
   if(a.research)validateResearch(a.research)
   if(a.focus){
     if(a.view!=="research")throw new ToolError("临时条件仅用于研究回看。")
@@ -183,7 +200,10 @@ export async function execute(name:string,input:Record<string,unknown>,signal:Ab
     const saved = a.text ? save(db,topic,a.text,refs,a.sources,a.cue,undefined,links,a.research,afterCheckpoint) : goal(db,topic)
     const id=a.text?String(saved!.id):undefined
     if(a.research)indexResearch(db,id,a.research)
-    const advice=prior===undefined?{cues:[]}:suggest(db,topic,scope,prior,{event:a.research,id,refs})
+    // A checkpoint alone does not establish that the old obstacle is current.
+    const focus=a.blocker?{blocker:a.blocker}:undefined
+    const advice=prior===undefined?{cues:[]}:suggest(db,topic,scope,prior,{event:a.research,id,refs,focus,lens:a.lens})
+    if(!id&&!focus)checkpointOnly(advice)
     return {...saved,...(a.text&&!a.cue?{summaryPending:true}:{}),...advice}
   },name==="dream_memory"?"read":"write")
   if (!result) throw new ToolError("找不到课题，请先开题或按题号恢复。")

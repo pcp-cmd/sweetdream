@@ -1,119 +1,57 @@
-# SweetDream 1.0 · Local 本机版（runtime 0.17.2）
+# SweetDream 2.0
 
-在任意项目新开 Codex 对话，输入 `$sweetdream 继续研究 Topic A，允许自由探索。` 即可。研究由当前模型完成，续题按原题号恢复。SD 保存已提交的正文、概括、课题、引用和各版断点。持续运行由宿主的 Persistent Mode 负责。升级前就打开的进程可能留着旧版代码，请在新对话中使用新版工具。
+Windows 本机程序版本 2.0.0，共用一份运行程序和研究库。`$sweetdream` 为通用入口，`$sweetdream-math` 为可选数学入口。研究方向、是否记录、是否检索、是否采用建议由当前模型和用户决定。八个工具、SQLite 研究库、Markdown 副本、引文及历史断点与 0.17.2 共用同一格式。
 
-日常保存、恢复、回看和检查都使用本机 SQLite。无需 Cloudflare、外部存储服务器或额外的模型 API。Codex 本身仍按宿主的登录、模型和网络条件运行。私有云端插件独立保留。本机新增内容不会自动上传。在云端另做的研究需明确导入才会出现在电脑上。
+## 使用
 
-## 0.17.2 的变化
+1. 使用 Python 3.11 以上、支持内置 SQLite 和 TypeScript 类型擦除的 Node.js 22.19 以上。关闭仍在使用旧版程序的进程，在本目录（`codex/`）的 PowerShell 执行 `.\install.cmd`。安装前可通过旧版 `sd.cmd --storage backup` 保留独立备份，详见[运行与备份说明](SweetDream-Codex/README.md)。安装器在已有库升级时另作备份。
+2. 在 Codex CLI 里用 `/hooks` 核对来源为用户配置的两项定义，确认它们仅执行安装目录内的 `SweetDream-Codex\hooks.mjs`。根据 [Codex 的钩子审核说明](https://developers.openai.com/codex/hooks/)，新的或有变化的定义由用户审核和信任。安装器不代替用户设置信任，也不修改工具审批策略。未信任时，普通 SD 返回仍然可用。旧进程可能继续使用先前版本。
+3. 在新会话里使用 `$sweetdream`，例如「$sweetdream 继续上次的研究，允许自由探索」。只在希望持续工作时选用宿主的 Persistent Mode。程序不唤醒模型，不把建议当成自动执行的任务。
+4. 默认安装通用入口。数学入口只需要复制下述资源，不重复安装 MCP 运行程序。临时切换也可在一次续题、保存或研究回看中选择 `lens:"math"` 或 `lens:"general"`。模式不写入笔记，不扩大查阅权限；切换模式不需要换题或换 run。
 
-单题状态查询按题号读取。普通回看使用已提交的快照，可与 SQLite 的预留写锁并行。打开旧库仍可能迁移。新版在安装或第一次写入时建立按课题和时间排序的索引，首次建索引会花时间，也会增加数据库占用。
+### 可选：添加数学入口
 
-同一条笔记反复引用同一份材料时，每次回看只读一遍来源，逐条核对各自的版本。下一次回看会重新读取。遇到损坏的 UTF-8、记录错配或目录并发更新时会提示核对。使用状态查询不会触发待写副本发布，下一次回看、保存或手动修复仍会重试。
+原先单独的通用版和数学版安装包共用同一安装目录、MCP 名称与技能目录，因此两个安装包并非可并行的独立安装。这个源目录只保留通用核心，数学入口是独立技能资源。
 
-工具参数、表结构、依赖及研究方式保持原样。更新前可以用下文的备份命令保留独立副本。
-
-## 研究方式
-
-模型自己决定是否检索。可以直接推导、用原生工具搜索，或按需回看 SD。开题和保存时可用 `hints:false` 跳过这一次的自动提示。明确禁查时仍用 `history:"off"`。工具、数据库表和依赖保持不变。
-
-恢复原题时可以看到原断点。若新版能确认末条笔记写在当前断点之后，`afterCheckpoint` 会给出它的编号。旧稿没有这项标记，SD 不靠时间推断。普通旧笔记已有直接引用时，`review.cited` 可带回一份同题原稿的编号。原有提示和探索抽样照旧。
-
-补记里只有耗时、操作或普通正文时，模型可以接着看上次记录的困难和待检验事项。主动指定旧笔记对照时，能看到当时缺什么、在同一语境下有用或无用的反馈。详见[本机用法和范围](SweetDream-Codex/README.md)。
-
-## 保留的研究线索
-
-0.15.0 续题时遇到一条排版或整理记录，会尝试保留较早的具体问题。最近一条笔记和原断点仍在。旧稿只填过部分研究信息也能参加原文字面查找。想换个说法时，模型可临时试几个旧称，无需事先给整库加标签。
-
-同一语境里，有人曾缺一项条件，后来又有一项说法不同的结果，SD 有时会把二者放在一起。两者可能毫无关系。用原文判断能否接上，或直接跳过。普通引用的来源被撤回会提示核对引用范围，明确依赖仍按原规则追踪。主动回顾时还可看到相隔较远的共同前提、反复出现的困难和反馈实例。
-
-旧稿只写过正文和概括也能用。模型自己决定搜索词、工具、阅读范围内的先后次序和是否继续推导。没有强制查询次数。若续题有旧提示且没有更具体的复核事项，原来的返回里会多一个可跳过的问题。无需额外的模型服务、索引、后台进程或重写旧资料。
-
-## 沿用的条件对照
-
-比如，旧稿提出一种测量办法，同时缺少「初始标定」和「稳定读数」。几周后，在同一环境下拿到了新的标定数据。现在 SD 能提醒模型回到那份旧稿，指出仍缺稳定读数。只有实验样本、版本不符、依赖曾被更正时，提醒会保留这些限制。即使两条都有记录，仍要回到原题复核。
-
-如果两条路线用了同一个前提，SD 可以把它们放在一起提醒模型去挑战该前提。碰到意外读数时，先考虑复测和误差来源。多次出现后，可试一个能区分不同解释的新实验。要走哪条路、何时读原文、是否接受提示，由模型根据问题和你的要求决定。
-
-日常说法不变。研究途中可以临时对照，不必先写笔记。旧笔记保留原样，仍可按正文、概括和引用找线索。只有实际记录过的条件和依赖才能做相应对照。以前的引用不会被算作“有帮助”。[使用例和判断边界](SweetDream-Codex/RESEARCH.md)介绍了各个结果的含义。
-
-## 日常用法
-
-| 目的 | 直接对模型说 |
-| --- | --- |
-| 自由探索 | `$sweetdream 自由选题，可以联想到其他课题。` |
-| 续题 | `$sweetdream 接着上次那道题研究，保留原题。` |
-| 对照旧困难 | `$sweetdream 接着上次的研究。遇到旧障碍时看看条件变了没有，允许自由探索。` |
-| 只看影响 | `$sweetdream 只读回顾这个课题，有哪些记录曾经改变过做法？区分实际使用和普通引用，不开题。` |
-| 检查假设 | `$sweetdream 看看这两种做法有没有依赖同一条没证的前提，允许另找办法。` |
-| 只看本题 | `$sweetdream 继续研究 Topic A，只看本题，不看地图。` |
-| 检查记忆 | `$sweetdream 核对本机研究库和断点，不开题。` |
-| 只读旧笔记 | `$sweetdream 只看这道题最早几条概括，不开题。` |
-| 自己查原文 | `$sweetdream 在这道题的笔记里找关于标定的原始记录，留意后来的更正。` |
-| 关闭回看 | `$sweetdream 这次开新题，不查历史。` |
-| 停止 | `停下，把当前进展留作断点。` |
-
-默认按本题回看。已有配置的研究地图（默认示例“研究地图 · Topic A”）时，技能在匹配题名上使用 `guide`，可读本题和该资料题。允许跨题才使用 `project`。开题和自然保存时会给出最多三条短提示，可能附一个可忽略的复核问题。模型自行决定何时查、查多深，以及怎样使用 Codex 原生工具。`history:"off"` 关闭本轮回看和自动归档。没有定时弹窗、自动续跑钩子或 `dream_continue`。
-
-一句话概括描述材料本身的对象、操作、现象和限制，保留未决部分。概括可以修订，早期笔记也能按页翻到。需要引用结论时应读原文和后来的更正。可直接问模型“本轮在哪里主动读了哪篇旧文，改变了什么判断”。
-
-完整研究稿按原课题绑定进入本机知识库。旧快照格式的入口是资料库内的 `研究树\08-SweetDream 完整研究稿.md`。其他已授权来源使用 `SweetDream 研究稿\00 研究目录.md`。本机总目录仍在 `%LOCALAPPDATA%\SweetDream\data\catalog\current\_index.md`。单稿交付、批量暂存、下一次正常保存时刷新目录的流程沿用原版。
-
-## 安装、升级和状态检查
-
-1. Windows 用户需要 Node.js 22.19 及以上、Python 3.11 及以上，另需宿主 Codex 才能在对话中调用。解压后运行 `.\install.cmd`。安装不调用 npm，不要求绑定云端。升级沿用本机已有的 Obelisk 0.5.0。可选的原始会话整理器与日常研究分开，部署方法见[运行说明](SweetDream-Codex/README.md)。
-2. 旧库升级前会在 `%LOCALAPPDATA%\SweetDream\backups\<时间-短号>` 备份程序、受管配置和 `notebook-before`。旧版 Markdown 缺失或与其既有指纹不符会停止升级，先核对原件。已安装的新库不会被 `--from-notebook` 覆盖。
-3. 重新打开 Codex 对话。原来的八个工具名称与入参保持兼容。`dream_sync` 默认为本机检查，`pull` 只读导入，`push` 和 `both` 返回停用提示。工具中的 `verified` 描述本机核验结果，`aligned` 不代表本机和云端仍在自动同步。
-
-在普通 Windows PowerShell 中检查安装状态。
+先完成第 1 步的通用安装，然后在本目录的 PowerShell 运行：
 
 ```powershell
-$sd = Join-Path $env:LOCALAPPDATA 'SweetDream\sd.cmd'
-& $sd --tools
-& $sd --storage check
+$src = Join-Path $PWD 'resources\sweetdream-math'
+$dst = Join-Path $HOME '.agents\skills\sweetdream-math'
+if (Test-Path -LiteralPath $dst) { throw '数学入口已经存在，请先核查原文件；不覆盖。' }
+Copy-Item -LiteralPath $src -Destination $dst -Recurse
 ```
 
-新装未开题时返回 `empty`。已有库时查看 `verified`、`local` 与 `mirrors`。主库是 `%LOCALAPPDATA%\SweetDream\data\notebooks\shared-v1\state.sqlite`。同目录 `memories` 下的 Markdown 供原生工具阅读。`--storage mirrors` 只补缺失副本，不覆盖手改文件。手改内容需先自行保留，作更正时建议新写一条并关联旧笔记。
+新会话使用 `$sweetdream-math`，它通过原 `sweetdream_local` 入口对数学相关调用显式传 `lens:"math"`。`$sweetdream` 继续使用同一运行程序的通用默认。二者同时指向同一研究库，同一课题不要并发写入。卸载或升级独立数学资源前，先与本目录 `resources/sweetdream-math` 的五个原文件逐一核对；仅移除或替换确认未自定义的 `sweetdream-math` 技能目录，不动通用技能、MCP 配置或数据。原安装器不管理这一可选独立目录。
 
-## 导入云端历史
+## 研究问题如何选择
 
-**已有本地导出包时只需离线导入。** 下方示例假设导出文件保存在用户选择的本机目录。请使用可信来源的导出包。文件校验值用于检查损坏，不证明发送者身份。
+模型可在本来就要保存的笔记里写 `research.blocker`、`needs`、`alternative`、`test`、`observed` 等相关事实。SD 根据当前条件和同一课题可查的历史选一条问题，或保持安静。研究笔记不是指令。只给题目或交一段未标注的正文时，不假定程序已经理解其中的数学含义。
 
-```powershell
-$history = Join-Path $env:LOCALAPPDATA 'SweetDream\backups\history-20261222.json'
-& $sd --storage import $history
-& $sd --storage check
-```
+例如，单独留断点时可附临时障碍。以下用占位符表示本轮参数，实际 run 不写入脚本、笔记或报告。
 
-**首次从原云端取得历史时**，使用原账户已登录且已连接私有插件的 Codex。旧安装的绑定会转为只读历史来源。换机若确实需要重新导出，在解压目录运行 `.\install.cmd --connect "D:\备份\history-source.json"`，也可从旧安装备份中的 `runtime\connection.json` 读取标识。未绑定电脑仍能使用本地导出包。
+~~~json
+{"run":"本轮参数","checkpoint":"下一步核对边界","blocker":"端点处尚未验证"}
+~~~
 
-```powershell
-$history = Join-Path $env:LOCALAPPDATA 'SweetDream\backups\history-20261222.json'
-& $sd --storage export-cloud $history
-if ($LASTEXITCODE -eq 0) { & $sd --storage import $history }
-```
+`blocker` 在这个用法中只影响本次选择，不会创建笔记或持久化为新的研究事实。长期保留的障碍写入带正文的 `research.blocker`。单独的断点不自动沿用先前方法问题，相关更正及引文提醒仍保留。若要临时对照新条件，允许查阅时可用以下参数调用 dream_memory。
 
-导出文件必须使用新名称。明确要求只读导入时也可以调用本机 `dream_sync({mode:"pull"})` 直接合并。读取前后都会核对清单，不调用云端合并、删除或覆盖。缺少关联、未声明字段、同号异文或同刻断点冲突会中止。重复导入同一个包应看到 `pulled` 各项为零。本机较新的断点继续作为恢复位置，较旧断点可用 `dream_memory` 的 `view:"checkpoints"` 查看。
+~~~json
+{"run":"本轮参数","view":"research","focus":{"needs":["同一组见证","共同常数"]},"brief":true}
+~~~
 
-## 备份与恢复
+`brief:true` 在研究回看时省略统计与路线列表，目录每页最多 5 条。完整题目和断点请省略 brief。只查本题用 `history:"topic"`。主动禁查时用 `history:"off"` 新开，中途禁查立即停止回看并在下次自然保存传 off。禁止靠其他工具绕过范围。`hints:false` 只将当次自动建议静默。用户叫停时停止工作。
 
-```powershell
-$dir = Join-Path $env:LOCALAPPDATA 'SweetDream\backups'
-$stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
-$backup = Join-Path $dir "notebook-$stamp.sqlite"
-& $sd --storage backup $backup
-if ($LASTEXITCODE -eq 0) {
-    & $sd --storage restore $backup (Join-Path $dir "verify-$stamp")
-}
-```
+## 两项钩子的边界
 
-保留备份和同名 `.sha256` 文件，二者一起复制到自己控制的另一块盘。上例还原到新的验证目录，核对 `contentHash`。在从未开题、没有 `shared-v1` 的全新安装上，省略最后一个目录参数即可恢复为活动库。原目录已经存在时，恢复会拒绝替换。若确需原机回退，应先关闭正在使用 SD 的进程，另存并保留当前整个库，再恢复到空缺位置。恢复后按题号续题并换发写入编号。
+- PostToolUse 只匹配 sweetdream_local 的开题、存笔记、回看和停止。只转发程序内置英文问题，不转发笔记、引文、用户输入或原始 run。命中相同问题且上次状态仍有效时，连续补发去重。正常工具回执也保留 question，因此某次请求可能同时看到原返回和钩子提示。
+- SessionStart 只匹配恢复与压缩。在同一会话、同一工作目录和同一版本偏好下，验证当前 run 和笔记修订状态后，最多补发一次尚有效的问题。临时 focus 和独立断点的临时障碍不跨会话重放。切题、停止、静默写入及禁查都会清除当前待发状态。若持续推导期间没有新的工具事件，SD 无法感知内部换题。
+- 本机安装目录的 hook-state.sqlite 是独立的短期状态，保存会话与目录的组合摘要、run 摘要、版本摘要、内置问题代号和到期时间，最多 128 条。有效期 6 小时，到期在后续匹配事件中清理。没有后台任务，不存笔记正文。关闭或卸载后文件可能保留，既有研究库不依赖它。钩子异常不会要求研究重试。
+- 旧版使用过的 Stop 或继续执行钩子没有恢复。CLI 的 `sd.cmd` 直接调用不经过 Codex MCP 钩子。插件、远端和其他工作台未验证。可选本地会话整理仍依赖原版 @obelisk-apps/cli 0.5.0，安装器可复用已有依赖。
 
-SQLite 备份包含研究笔记原文、课题、关联、来源元数据、概括和断点历史。外部原始知识库、完整稿、稿件绑定与待交付文件、手改副本、旧版独立归档、总目录和 Obelisk 缓存各自留在原路径。整机迁移时请另存相关目录和授权范围内的资料原件。导出包、研究库和备份含私人明文，不要放入软件分发包或公共仓库。
+## 关闭与回退
 
-撤销全局入口可运行 `.\install.cmd --uninstall`。本机 `data`、`backups` 和原私有云端保留。技术细节与复测命令见[运行说明](SweetDream-Codex/README.md)。
-
-## 公共源码配置说明
-
-此版本使用通用示例名，不含真实个人研究资料。资料根可通过 `SWEETDREAM_MATH_DIR` 与 `SWEETDREAM_GAP_DIR`（历史参数名）显式指定。`SWEETDREAM_GUIDE_TITLE` 和 `SWEETDREAM_GUIDE_KEYWORD` 可设置研究地图题名与匹配词；默认示例 Topic A。旧个人目录、地图名称不会自动迁移，请显式配置。`snapshot` 默认读取 `research-index.sqlite`，其他已有索引名可通过 `SWEETDREAM_SNAPSHOT_INDEX_FILE` 指定，只接受 SQLite 文件名而非路径。数据协议和八个工具名称保持兼容。
-
-第三方可选依赖未附带；Obelisk 0.5.0 需单独取得，遵循其 AGPL-3.0 和[第三方说明](THIRD_PARTY_NOTICES.md)。
+- 在此包目录运行 `.\install.cmd --no-hooks`，保留 SD 及普通 MCP 建议，移除本安装器维护的两项钩子。
+- 若需退回 0.17.2，先执行本版的 `--no-hooks` 安装，再运行原版安装器。旧版不认识新选项，回退后省略它们。
+- 若已添加独立数学入口，先按上文核对并移除该资源。运行 `.\install.cmd --uninstall` 撤销受安装器管理的通用入口、MCP 和两项钩子，保留数据和备份。发生并发更改或已自定义的受管段时安装器会中止，请先检查原配置。
+- [工具与数据说明](SweetDream-Codex/README.md) · [研究记录](SweetDream-Codex/RESEARCH.md) · [许可证](LICENSE) · [第三方依赖](THIRD_PARTY_NOTICES.md)

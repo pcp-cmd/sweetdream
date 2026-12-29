@@ -1,9 +1,11 @@
 """Build private, navigable descriptions from a user-selected set of local roots. No network, model, or search."""
 from __future__ import annotations
 from pathlib import Path
+import zlib,lzma
 import argparse,collections,hashlib,json,os,re,sys,time,uuid,html,io,zipfile,posixpath
 from urllib.parse import quote,unquote
-from contextlib import contextmanager
+from itertools import islice
+from contextlib import contextmanager,ExitStack
 
 VERSION=1
 RENDER=2
@@ -29,27 +31,61 @@ def clean_dir(p,create=False):
         elif create:x.mkdir()
         else:raise FileNotFoundError(x)
     return p
-def fingerprint(p):
+@contextmanager
+def stable_file(p):
     with regular(p).open('rb') as f:
         before=os.fstat(f.fileno())
-        digest=hashlib.file_digest(f,'sha256').hexdigest()
+        yield f,before.st_size
         after=p.stat()
-        check((before.st_ino,before.st_size,before.st_mtime_ns)==(after.st_ino,after.st_size,after.st_mtime_ns),'读取中原件发生变化')
-    return digest,after.st_size
-def extra_member(root,rel,n):
-    outer,*inside=rel.split('!/')
-    if len(inside)>2 or not 0<=n<=192*1024*1024:return
-    container=regular(root/outer)
-    try:
-        for index,name in enumerate(inside):
-            with zipfile.ZipFile(container) as z:
-                entry=z.getinfo(name)
-                if entry.flag_bits & 1 or entry.file_size>192*1024*1024:return
-                if index==len(inside)-1:
-                    if entry.file_size!=n:return
-                    with z.open(entry) as f:return hashlib.file_digest(f,'sha256').hexdigest()
-                container=io.BytesIO(z.read(entry))
-    except (OSError,KeyError,NotImplementedError,zipfile.BadZipFile):return
+        check(os.path.samestat(before,after) and before.st_size==after.st_size and
+              before.st_mtime_ns==after.st_mtime_ns,'读取中原件发生变化')
+def fingerprint(p):
+    with stable_file(p) as (f,size):return hashlib.file_digest(f,'sha256').hexdigest(),size
+
+@contextmanager
+def member_reader(root,known):
+    # One parent and one nested ZIP, scoped to this scan. Never extract files.
+    limit=192*1024*1024
+    def opened(stack,source):
+        z=stack.enter_context(zipfile.ZipFile(source))
+        counts=collections.Counter(z.namelist())
+        def entry(name):
+            if counts[name]!=1:raise KeyError(name)
+            item=z.getinfo(name)
+            if item.flag_bits & 1 or item.file_size>limit:raise ValueError
+            return item
+        return z,entry
+    with ExitStack() as parent,ExitStack() as child:
+        outer=inner=archive=nested=None
+        def read(rel,n):
+            nonlocal outer,inner,archive,nested
+            path,*names=rel.split('!/')
+            if len(names) not in (1,2) or not 0<=n<=limit:return
+            if path!=outer:
+                child.close()
+                parent.close()  # fail the entire scan if the original changed
+                outer,archive,inner,nested=path,None,None,None
+                file,_=parent.enter_context(stable_file(root/path))
+                if hashlib.file_digest(file,'sha256').hexdigest()!=known[path]:return
+                file.seek(0)
+                try:archive=opened(parent,file)
+                except (OSError,ValueError,NotImplementedError,zipfile.BadZipFile):return
+            if not archive:return
+            try:
+                z,entry=archive
+                if len(names)==2:
+                    if names[0]!=inner:
+                        child.close()
+                        inner,nested=names[0],None
+                        nested=opened(child,io.BytesIO(z.read(entry(inner))))
+                    if not nested:return
+                    z,entry=nested
+                item=entry(names[-1])
+                if item.file_size!=n:return
+                if n<=65536:return sha(z.read(item))
+                with z.open(item) as stream:return hashlib.file_digest(stream,'sha256').hexdigest()
+            except (OSError,KeyError,ValueError,NotImplementedError,EOFError,zipfile.BadZipFile,zlib.error,lzma.LZMAError):return
+        yield read
 def lines(path):
     with regular(path).open('r',encoding='utf-8-sig') as f:
         for line in f:
@@ -150,18 +186,22 @@ def scan(spec):
                 clean_dir((root/rel).parent)
                 add(label,rel,*fingerprint(root/rel))
             if paths.get((label,rel))!=digest:defects.append([label,rel,'清单与原件不一致'])
-        for record in lines(raw/'证据包成员清单.jsonl'):
-            rel,mode,n,*tail=record
-            container=rel.split('!/',1)[0]
-            check(container in known and '!/' in rel and valid_path(rel))
-            if paths.get((label,container))!=known[container]:continue
-            if tail and tail[0]:
-                add(label,rel,tail[0],n,member=mode)
-            else:
-                # Hash bounded, previously unprocessed entries in memory only.
-                key=extra_member(root,rel,n)
-                if key:add(label,rel,key,n,member='container' if rel.lower().endswith('.zip') else 'additional')
-                else:defects.append([label,rel,mode,n])
+        with member_reader(root,known) as extra_member:
+            # Group only the I/O, never the returned order or attribution.
+            records=iter(lines(raw/'证据包成员清单.jsonl'))
+            while batch:=list(islice(records,1024)):
+                rows=[]
+                for rel,mode,n,*tail in batch:
+                    container=rel.split('!/',1)[0]
+                    check(container in known and '!/' in rel and valid_path(rel))
+                    if paths.get((label,container))==known[container]:
+                        rows.append([rel,mode,n,tail[0] if tail else None])
+                for row in sorted((r for r in rows if not r[3]),key=lambda r:r[0].rsplit('!/',1)[0]):
+                    row[3]=extra_member(row[0],row[2])
+                    if row[3]:row[1]='container' if row[0].lower().endswith('.zip') else 'additional'
+                for rel,mode,n,key in rows:
+                    if key:add(label,rel,key,n,member=mode)
+                    else:defects.append([label,rel,mode,n])
         corpus=raw/'语料.jsonl'
         h=hashlib.sha256()
         seq=0

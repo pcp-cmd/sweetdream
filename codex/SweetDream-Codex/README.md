@@ -1,4 +1,4 @@
-# SweetDream 0.17.2 运行说明
+# SweetDream 2.0 运行说明
 
 ## 本机
 
@@ -152,10 +152,10 @@ python -B -X utf8 -m unittest discover -s tests -p "install_test.py"
 目录工具使用 Python 3.11 及以上标准库。安装包不附私人资料或路径。首次配置时给 `sd.cmd --catalog build --sources 配置文件` 一个 UTF-8 JSON 文件。下面的路径是示例，请只填获准的目录。没有默认扫描范围。
 
 ```json
-{"version":1,"roots":[{"label":"研究文稿","path":"D:/Research","format":"markdown"}]}
+{"version":1,"roots":[{"label":"研究文稿","path":"D:/Research/math","format":"markdown"}]}
 ```
 
-`markdown` 只收 Markdown，`folder` 也收附件。`math` 适用于已选定的数学笔记目录，保留笔记、数据和代码，常见图片与视频只保留该目录内 Markdown 明确引用的文件。它不会判断整座混合笔记库中哪些笔记和数学有关。请把路径设在选定的数学子目录。以上格式都跳过点号目录、node_modules 和 __pycache__，见到文件系统链接会停止。`snapshot` 读取带原始资料、研究树、原件清单、包内清单与语料的 指定快照格式工作副本，只按清单补充隐藏历史文件。对原有清单中无指纹的成员做有界内存核查。不能展开的条目单列，不假定已读。
+`markdown` 只收 Markdown，`folder` 也收附件。`math` 适用于已选定的数学笔记目录，保留笔记、数据和代码，常见图片与视频只保留该目录内 Markdown 明确引用的文件。它不会判断整座混合笔记库中哪些笔记和数学有关。请把路径设在选定的数学子目录。以上格式都跳过点号目录、node_modules 和 __pycache__，见到文件系统链接会停止。`snapshot` 读取带原始资料、研究树、原件清单、包内清单与语料的 旧快照格式工作副本，只按清单补充隐藏历史文件。对原有清单中无指纹的成员做有界内存核查。不能展开的条目单列，不假定已读。
 
 如果研究项目和其他资料共用一个父目录，可以为 `folder` 或 `markdown` 来源增加 `"folders":["项目一","项目二"]`。只读取点名的直接子目录及其内部文件。父目录里的散件或以后新增的同级目录都不扫描。已选目录缺失时停止更新，保留原版。需要扩大范围时，先核对用户选定的子目录，再备份并修订本机 `data/catalog/sources.json`，用 `check` 预览变化。
 

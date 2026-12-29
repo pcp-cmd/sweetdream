@@ -17,7 +17,9 @@ Object.assign(process.env,{SWEETDREAM_DATA_DIR:root,SWEETDREAM_MATH_DIR:join(roo
 const {file,memories,transaction}=await import("../project.ts")
 const {execute}=await import("../tools.ts")
 const {inspect,audit,backupTo,restoreFrom}=await import("../storage.mjs")
-const call=(name,args={})=>execute("dream_"+name,args,new AbortController().signal)
+// These fixtures check the common rules independently of the package default.
+const call=(name,args={})=>execute("dream_"+name,
+  name==="start"||name==="note"||args.view==="research"?{lens:"general",...args}:args,new AbortController().signal)
 const start=(question="实验",history="topic")=>call("start",{question,history})
 const memory=(run,id)=>call("memory",{run,id})
 const review=(run,focus)=>call("memory",{run,view:"research",...(focus?{focus}:{})})
@@ -383,7 +385,7 @@ test("a specific reminder takes priority and never leaks through off or a hidden
   const entry=await add(t.run,{...blocked("有界等待"),method:"逐项估计"})
   const again=await call("start",{resume:t.goal.id})
   assert.equal(again.review.signal,"open")
-  assert(again.review.question.includes("作用"))
+  assert.match(again.review.question,/missing fact.*change your decision.*where.*verify/i)
   const n=await add(again.run,checked("有界等待"))
   const withMatch=await call("start",{resume:t.goal.id})
   assert.equal(withMatch.review.signal,"revisit")
@@ -720,5 +722,64 @@ test("ordinary citation hints skip inaccessible sources and keep corrections ahe
   const again=await call("start",{resume:scoped.goal.id})
   assert.equal(again.review.citationCheck.by,fix.id)
   assert(!again.review.cited)
+})
+
+
+test("math questions are per call and have no effect on the stored claim",async()=>{
+  const {run,goal}=await start("逐点存在和一致存在")
+  const r={blocker:"需要一致选择",needs:["同一个见证","同一个上界"]}
+  const saved=await add(run,r,{lens:"math",checkpoint:"保持原量词"})
+  assert.equal(saved.review.lens,"math")
+  assert.match(saved.review.question,/same witnesses/)
+  assert.deepEqual((await memory(run,saved.id)).research,r)
+  const before=inspect().contentHash
+  const preview=await call("memory",{run,view:"research",lens:"math",focus:{blocker:"需要证明逆向"}})
+  assert.match(preview.review.question,/directly/)
+  assert.equal((await review(run)).review.lens,undefined)
+  assert.equal(inspect().contentHash,before)
+  const restarted=await call("start",{resume:goal.id,lens:"math"})
+  assert.equal(restarted.goal.checkpoint,"保持原量词")
+  assert.equal(restarted.review.lens,"math")
+  assert.equal((await review(restarted.run)).review.lens,undefined)
+})
+
+test("a reported witness merits an optional assumption check only with a test and an observation",async()=>{
+  const {run}=await start("检验反例")
+  const tag={outcome:"counterexample"}
+  const witness={...tag,evidence:"tested",test:"代入零",observed:"零不在定义域里"}
+  assert(!(await add(run,tag,{lens:"math"})).review?.question)
+  const proposal=await add(run,{outcome:"inconclusive",evidence:"idea"},{lens:"math"})
+  assert.equal(proposal.review.signal,"open")
+  assert.match(proposal.review.question,/original quantifiers.*negation.*neither/)
+  assert.equal((await memory(run,proposal.id)).research.outcome,"inconclusive")
+  assert(!(await add(run,witness)).review?.question)
+  const x=await add(run,witness,{lens:"math"})
+  assert.equal(x.review.signal,"counterexample")
+  assert.match(x.review.question,/every hypothesis/)
+  assert.equal(x.review.lens,"math")
+  const y=await add(run,{...witness,...use(x.id,"refutes")},{lens:"math"})
+  assert.equal(y.review.signal,"correction")
+  assert(!y.review.lens)
+  const z=await add(run,witness,{lens:"math",refs:[x.id]})
+  assert.equal(z.review.signal,"citation")
+  assert.equal(z.review.citationCheck.by,y.id)
+  assert(!z.review.lens)
+})
+
+test("a math request never enables a muted or disallowed lookup",async()=>{
+  const {run,goal}=await start("权限边界")
+  const x=await add(run,blocked("统一常数"),{lens:"math",hints:false})
+  assert.deepEqual(x.cues,[])
+  assert(!x.review)
+  await assert.rejects(call("memory",{run,lens:"math",view:"index"}))
+  await assert.rejects(call("memory",{run,lens:"math",id:x.id}))
+  await assert.rejects(add(run,{blocker:"假信号"},{lens:"unknown"}))
+  assert.equal((await call("status",{id:goal.id})).lastNote,x.id)
+  const again=await call("start",{resume:goal.id,lens:"math",hints:false})
+  assert(!again.review)
+  assert.equal((await call("memory",{run:again.run,lens:"math",view:"research"})).review.lens,"math")
+  const muted=await add(again.run,blocked("另一个约束"),{lens:"math",history:"off"})
+  assert(!muted.review)
+  await assert.rejects(call("memory",{run:again.run,lens:"math",view:"research"}))
 })
 

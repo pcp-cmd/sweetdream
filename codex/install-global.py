@@ -5,10 +5,10 @@ from contextlib import closing
 
 ROOT=Path(__file__).resolve().parent
 CODE=ROOT/"SweetDream-Codex"
-VERSION="0.17.2"
+VERSION="2.0.0"
 BEGIN="# >>> SweetDream managed MCP >>>"
 END="# <<< SweetDream managed MCP <<<"
-FILES="main.ts tools.ts legacy.ts notes.ts recall.ts research.mjs review.mjs validation.ts stdio.ts project.ts global.mjs storage.mjs connector.mjs guide.mjs library.mjs catalog.py archive.py archive_index.py manuscript.mjs sync.mjs wire.mjs organize.mjs package.json package-lock.json".split()
+FILES="main.ts tools.ts hooks.mjs questions.mjs legacy.ts notes.ts recall.ts research.mjs review.mjs validation.ts stdio.ts project.ts global.mjs storage.mjs connector.mjs guide.mjs library.mjs catalog.py archive.py archive_index.py manuscript.mjs sync.mjs wire.mjs organize.mjs package.json package-lock.json".split()
 class SetupError(RuntimeError):pass
 def need(ok,msg):
     if not ok: raise SetupError(msg)
@@ -75,11 +75,19 @@ def runtime(path):
             v=subprocess.run([str(p),"-p","process.versions.node"],capture_output=True,text=True)
             if v.returncode==0 and tuple(map(int,v.stdout.strip().split(".")[:2]))>=(22,19):return p
     raise SetupError("请使用 Node.js 22.19 或更高版本。")
-def entry(node,base):
+def entry(node,base,hooks=True):
     enc=lambda x:json.dumps(x,ensure_ascii=False)
     lines=[BEGIN,"[mcp_servers.sweetdream_local]","command = "+enc(str(node)),
         "args = "+enc(["--experimental-strip-types","--disable-warning=ExperimentalWarning",str(base/"runtime/SweetDream-Codex/global.mjs")]),
         "cwd = "+enc(str(base/"runtime")),"startup_timeout_sec = 20","tool_timeout_sec = 240",END,""]
+    if hooks:
+        script=base/"runtime/SweetDream-Codex/hooks.mjs"
+        ps=lambda path:"'"+str(path).replace("'","''")+"'"
+        command=f"& {ps(node)} --disable-warning=ExperimentalWarning {ps(script)}"
+        for event,matcher in (("PostToolUse","^mcp__sweetdream_local__dream_(start|note|memory|stop)$"),
+                              ("SessionStart","^(resume|compact)$")):
+            lines[-2:-2]=[f"[[hooks.{event}]]","matcher = "+enc(matcher),f"[[hooks.{event}.hooks]]",
+                          'type = "command"',"command = "+enc(command),"timeout = 4"]
     return "\n".join(lines)
 def update_toml(raw,section,expected):
     txt=raw.decode("utf-8-sig")
@@ -94,7 +102,15 @@ def update_toml(raw,section,expected):
         need("sweetdream_local" not in before.get("mcp_servers",{}),"已有同名配置，已保留。")
         if section:txt+=("\n" if txt and not txt.endswith("\n") else "")+section
     after=tomllib.loads(txt)
-    for x in (before,after):
+    for x,own in [(before,expected if BEGIN in raw.decode("utf-8-sig") else None),(after,section)]:
+        # Subtract only our exact entries. Existing user hooks and trust state must survive.
+        for event,items in tomllib.loads(own or "").get("hooks",{}).items():
+            hooks=x["hooks"]
+            for item in items:
+                need(hooks[event].count(item)==1,"发现重复的研究钩子配置，未写入。")
+                hooks[event].remove(item)
+            if not hooks[event]:del hooks[event]
+            if not hooks:x.pop("hooks")
         m=x.get("mcp_servers",{})
         m.pop("sweetdream_local",None)
         if not m:x.pop("mcp_servers",None)
@@ -106,6 +122,7 @@ def main():
         ap.add_argument("--"+arg)
     ap.add_argument("--connect",metavar="CONNECTION_JSON",help="Restore only the app and account identifiers from a previous installation")
     ap.add_argument("--uninstall",action="store_true")
+    ap.add_argument("--no-hooks",action="store_true",help="Install the MCP tools without optional Codex hooks")
     a=ap.parse_args()
     if a.connect:
         need(not (a.uninstall or a.bind_app or a.bind_library),"连接参数不能混用。")
@@ -148,7 +165,7 @@ def main():
         new=update_toml(original,"",prev["section"])
     else:
         node=runtime(a.node)
-        section=entry(node,base)
+        section=entry(node,base,not a.no_hooks)
         new=update_toml(original,section,prev.get("section"))
     bak.mkdir()
     (bak/"runtime").mkdir()
@@ -182,7 +199,7 @@ def main():
             need(not binding or (a.bind_app,a.bind_library)==(binding["app"],binding["library"]),"绑定不同，未合并到另一个账户。")
             binding={"codex":str(binary),"app":a.bind_app,"library":a.bind_library}
         if binding is not None:put(stage/"runtime/history-source.json",j(binding))
-        names=["SKILL.md","agents/openai.yaml"]
+        names=["SKILL.md","agents/openai.yaml","references/access.md","references/research.md","references/archive.md"]
         skill_hash={}
         for name in names:
             src=ROOT/"resources/sweetdream"/name
@@ -242,6 +259,7 @@ def main():
     stage.rmdir()
     if not a.uninstall:print("SweetDream",VERSION,"local SQLite, global MCP enabled, history source:",bool(binding),"organizer:",optional)
     else:print("SweetDream global entry removed. Data and backups retained.")
+    if not a.uninstall and not a.no_hooks:print("Review SessionStart and PostToolUse in Codex /hooks before use.")
     print("Backup:",bak)
     print("Library:",base/"data/notebooks/shared-v1")
 if __name__=="__main__":

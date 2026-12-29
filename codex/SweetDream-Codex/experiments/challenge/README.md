@@ -5,7 +5,8 @@
 在 `SweetDream-Codex` 目录用 PowerShell 运行。可用 Node.js 22.19 及以上，实测 22.23.4。
 
 ```powershell
-node --experimental-strip-types --disable-warning=ExperimentalWarning experiments/challenge/run.mjs --check
+$node = "$HOME/AppData/Local/pi-node/current/node.exe"
+& $node --experimental-strip-types --disable-warning=ExperimentalWarning experiments/challenge/run.mjs --check
 ```
 
 省略 `--check` 可看完整 JSON。带此参数时，全部实验结束后才读 [result.json](result.json) 逐项比对。脚本给数据、数学目录和 Gap 目录分配独立临时路径，退出时清理。无需联网、安装依赖或调用模型。

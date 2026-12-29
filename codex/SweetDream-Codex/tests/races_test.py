@@ -47,3 +47,4 @@ class CatalogRace(unittest.TestCase):
     def test_check_does_not_certify_a_superseded_edition(self):
         self.assertFalse(self.interleave('check')['current'])
         self.assertTrue(c.run(self.data,'check')['current'])
+

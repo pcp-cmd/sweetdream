@@ -23,7 +23,9 @@ function output(id: Id | null, body: Fields) {
 }
 const fail = (id: Id | null, code: number, message: string) => output(id, { error: { code, message } })
 function result(id: Id, data: unknown, isError = false) {
-  const text = JSON.stringify(data ?? null)
+  // Preserve all fields. Keep review visible even for clients showing just a prefix.
+  const text = JSON.stringify(object(data)&&object(data.review)&&data.review.question
+    ? {review:data.review,...data} : data ?? null)
   output(id, { result: { content: [{ type: "text", text }], isError } })
 }
 

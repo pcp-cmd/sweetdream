@@ -10,3 +10,8 @@
 *.env
 **/history-source.json
 **/connection.json
+
+**/hook-state.sqlite*
+**/managed.json
+**/backups/
+**/runtime/history-source.json

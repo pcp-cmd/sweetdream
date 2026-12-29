@@ -15,6 +15,7 @@ export function remember(db,id,at,body){
 export function ordered(rows){
   const children=new Map(),left=new Map(),ready=[]
   for(const row of rows){
+    must(!left.has(row.id),"笔记编号重复，未写入。")
     left.set(row.id,row.refs.length)
     if(!row.refs.length)ready.push(row)
     for(const ref of row.refs){

@@ -35,7 +35,7 @@ export function original(topic:string,id:string,scope:ReadScope) {
     if (!note) {
       const raw = db.prepare("SELECT id,kind,text FROM sd_observation WHERE id=? AND task=?").get(id,topic)
       if (!raw) return
-      const source = db.prepare("SELECT source FROM receipts WHERE evidence=? AND task=?").get(id,topic)
+      const source = has(db,"receipts") ? db.prepare("SELECT source FROM receipts WHERE evidence=? AND task=?").get(id,topic) : undefined
       const {kind,path,hash,from} = JSON.parse(String(source?.source ?? "{}"))
       return {legacy:true,...raw,source:source?{scope:kind,path,hash,first:from}:undefined}
     }
